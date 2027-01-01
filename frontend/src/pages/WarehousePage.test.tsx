@@ -1,0 +1,102 @@
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { render, screen, waitFor, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { App, ConfigProvider } from 'antd';
+import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import { duckApi, type Duck } from '../api/ducks';
+import { WarehousePage } from './WarehousePage';
+
+const ducks: Duck[] = [
+  { id: 6, color: 'Yellow', size: 'XLarge', price: 25, quantity: 5000 },
+  { id: 1, color: 'Red', size: 'Large', price: 20, quantity: 1800 },
+];
+
+beforeEach(() => {
+  vi.spyOn(duckApi, 'list').mockResolvedValue(ducks);
+  vi.spyOn(duckApi, 'create').mockResolvedValue(ducks[0]!);
+  vi.spyOn(duckApi, 'update').mockResolvedValue(ducks[1]!);
+  vi.spyOn(duckApi, 'remove').mockResolvedValue();
+});
+afterEach(() => vi.restoreAllMocks());
+
+async function renderPage() {
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  render(
+    <QueryClientProvider client={client}>
+      {/* jsdom never finishes animations, which would leave closed dialogs in the page. */}
+      <ConfigProvider theme={{ token: { motion: false } }}>
+        <App>
+          <WarehousePage />
+        </App>
+      </ConfigProvider>
+    </QueryClientProvider>,
+  );
+  await screen.findByText('Yellow');
+  return userEvent.setup();
+}
+
+it('lists ducks in the order the API returns them', async () => {
+  await renderPage();
+  const rows = screen.getAllByRole('row').map((row) => row.textContent);
+  expect(rows.at(-2)).toContain('6YellowXLarge$25.005,000');
+  expect(rows.at(-1)).toContain('1RedLarge$20.001,800');
+});
+
+it('adds a duck', async () => {
+  const user = await renderPage();
+  await user.click(screen.getByRole('button', { name: /Add Duck/ }));
+
+  const form = within(screen.getByRole('dialog', { name: 'Add Duck' }));
+  await user.click(form.getByLabelText('Color'));
+  await user.click(await screen.findByTitle('Green'));
+  await user.click(form.getByLabelText('Size'));
+  await user.click(await screen.findByTitle('Small'));
+  await user.type(form.getByLabelText('Price (USD)'), '9.5');
+  await user.type(form.getByLabelText('Quantity'), '30');
+  await user.click(form.getByRole('button', { name: 'Add Duck' }));
+
+  await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+  expect(vi.mocked(duckApi.create).mock.calls[0]![0]).toEqual({
+    color: 'Green',
+    size: 'Small',
+    price: 9.5,
+    quantity: 30,
+  });
+});
+
+it('edits only price and quantity, and sends only what changed', async () => {
+  const user = await renderPage();
+  await user.click(screen.getByRole('button', { name: 'Edit duck 1' }));
+
+  expect(screen.getByLabelText('Color')).toBeDisabled();
+  expect(screen.getByLabelText('Size')).toBeDisabled();
+  await user.clear(screen.getByLabelText('Price (USD)'));
+  await user.type(screen.getByLabelText('Price (USD)'), '21');
+  await user.click(screen.getByRole('button', { name: 'Save Changes' }));
+
+  await waitFor(() => expect(duckApi.update).toHaveBeenCalledWith(1, { price: 21 }));
+});
+
+it('keeps the form open and shows the error when saving fails', async () => {
+  vi.mocked(duckApi.update).mockRejectedValue(new Error('Another duck already has this price'));
+  const user = await renderPage();
+  await user.click(screen.getByRole('button', { name: 'Edit duck 1' }));
+  await user.type(screen.getByLabelText('Quantity'), '0');
+  await user.click(screen.getByRole('button', { name: 'Save Changes' }));
+
+  expect(await screen.findByRole('alert')).toHaveTextContent('Another duck already has this price');
+  expect(screen.getByRole('dialog')).toBeInTheDocument();
+});
+
+it('deletes a duck only after confirmation', async () => {
+  const user = await renderPage();
+
+  await user.click(screen.getByRole('button', { name: 'Delete duck 1' }));
+  await user.click(await screen.findByRole('button', { name: 'Cancel' }));
+  await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+  expect(duckApi.remove).not.toHaveBeenCalled();
+
+  await user.click(screen.getByRole('button', { name: 'Delete duck 1' }));
+  await user.click(await screen.findByRole('button', { name: 'Delete' }));
+  await waitFor(() => expect(vi.mocked(duckApi.remove).mock.calls[0]![0]).toBe(1));
+});
