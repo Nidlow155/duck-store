@@ -1,0 +1,45 @@
+/* Hidden until a keyboard user tabs to it. */
+.skip-link {
+  position: absolute;
+  top: 8px;
+  left: 8px;
+  z-index: 1;
+  padding: 8px 16px;
+  background: #ffffff;
+  transform: translateY(-200%);
+}
+
+.skip-link:focus {
+  transform: none;
+}
+
+.nav-link {
+  display: flex;
+  gap: 12px;
+  margin: 4px 8px;
+  padding: 10px 16px;
+  border-radius: 6px;
+  color: inherit;
+}
+
+.nav-link:hover {
+  background: #f9fafc;
+}
+
+/* NavLink sets aria-current on the link to the current page. */
+.nav-link[aria-current='page'] {
+  background: #e8f1fd;
+  color: #0b57d0;
+  font-weight: 600;
+}
+
+/* The sidebar shows only icons here, so keep the text for screen readers. */
+@media (max-width: 767.98px) {
+  .nav-link span:last-child {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+}

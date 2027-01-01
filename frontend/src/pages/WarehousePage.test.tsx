@@ -2,6 +2,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { App, ConfigProvider } from 'antd';
+import axe from 'axe-core';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { authApi, type User } from '../api/auth';
 import { duckApi, type Duck } from '../api/ducks';
@@ -50,7 +51,7 @@ it('lists ducks in the order the API returns them', async () => {
 
 it('adds a duck', async () => {
   const user = await renderPage();
-  await user.click(screen.getByRole('button', { name: /Add Duck/ }));
+  await user.click(screen.getByRole('button', { name: 'Add Duck' }));
 
   const form = within(screen.getByRole('dialog', { name: 'Add Duck' }));
   await user.click(form.getByLabelText('Color'));
@@ -74,8 +75,8 @@ it('edits only price and quantity, and sends only what changed', async () => {
   const user = await renderPage();
   await user.click(screen.getByRole('button', { name: 'Edit duck 1' }));
 
-  expect(screen.getByLabelText('Color')).toBeDisabled();
-  expect(screen.getByLabelText('Size')).toBeDisabled();
+  expect(screen.getByLabelText('Color')).toHaveAttribute('readonly');
+  expect(screen.getByLabelText('Size')).toHaveAttribute('readonly');
   await user.clear(screen.getByLabelText('Price (USD)'));
   await user.type(screen.getByLabelText('Price (USD)'), '21');
   await user.click(screen.getByRole('button', { name: 'Save Changes' }));
@@ -126,4 +127,26 @@ it('does not offer Delete to staff', async () => {
   await renderPage();
   expect(screen.getByRole('button', { name: 'Edit duck 1' })).toBeInTheDocument();
   expect(screen.queryByRole('button', { name: /Delete/ })).not.toBeInTheDocument();
+});
+
+it('returns focus to the button that opened the form', async () => {
+  const user = await renderPage();
+  const edit = screen.getByRole('button', { name: 'Edit duck 1' });
+  await user.click(edit);
+  await user.click(screen.getByRole('button', { name: 'Cancel' }));
+  await waitFor(() => expect(edit).toHaveFocus());
+});
+
+it('has no accessibility violations that axe can detect', async () => {
+  // jsdom does not lay out the page, so it cannot measure color contrast.
+  const audit = async () =>
+    (await axe.run(document.body, { rules: { 'color-contrast': { enabled: false }, region: { enabled: false } } }))
+      .violations;
+  const user = await renderPage();
+  expect(await audit()).toEqual([]);
+
+  await user.click(screen.getByRole('button', { name: 'Add Duck' }));
+  await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Add Duck' }));
+  expect(await screen.findByText('Select a color', { selector: '.ant-form-item-explain-error' })).toBeInTheDocument();
+  expect(await audit()).toEqual([]);
 });

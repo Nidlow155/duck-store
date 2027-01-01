@@ -1,6 +1,6 @@
 import { PlusOutlined } from '@ant-design/icons';
-import { Alert, App, Button, Card } from 'antd';
-import { useState } from 'react';
+import { Alert, App, Button, Card, Typography } from 'antd';
+import { useRef, useState } from 'react';
 import type { User } from '../api/auth';
 import type { Duck } from '../api/ducks';
 import { PageHeader } from '../components/PageHeader';
@@ -17,9 +17,10 @@ export function WarehousePage() {
   const user = useSession();
   const deleteDuck = useDeleteDuck();
   const { modal, message } = App.useApp();
-  const [form, setForm] = useState<{ duck?: Duck } | null>(null);
+  const [form, setForm] = useState<{ open: boolean; duck?: Duck }>({ open: false });
   const [loginOpen, setLoginOpen] = useState(false);
   const [afterLogin, setAfterLogin] = useState<UserAction | null>(null);
+  const headingRef = useRef<HTMLHeadingElement>(null);
 
   /** Runs the action now, or asks the user to log in and then runs it. */
   function withLogin(action: UserAction) {
@@ -36,9 +37,13 @@ export function WarehousePage() {
       content: `Duck ${duck.id} (${duck.color}, ${duck.size}) will be removed from the inventory.`,
       okText: 'Delete',
       okButtonProps: { danger: true },
+      focusable: { autoFocusButton: 'cancel' },
       onOk: async () => {
         try {
           await deleteDuck.mutateAsync(duck.id);
+          message.success(`Duck ${duck.id} deleted`);
+          // The button that opened the dialog is gone, so give keyboard focus a new place.
+          setTimeout(() => headingRef.current?.focus());
         } catch (error) {
           message.error((error as Error).message);
         }
@@ -62,19 +67,31 @@ export function WarehousePage() {
           <Button
             type="primary"
             size="large"
-            icon={<PlusOutlined />}
-            onClick={() => withLogin(() => setForm({}))}
+            icon={<PlusOutlined aria-hidden />}
+            onClick={() => withLogin(() => setForm({ open: true }))}
           >
             Add Duck
           </Button>
         }
       />
 
-      <Card title="Duck Inventory">
+      <Card
+        title={
+          <Typography.Title
+            ref={headingRef}
+            level={2}
+            tabIndex={-1}
+            style={{ margin: 0, fontSize: 16 }}
+          >
+            Duck Inventory
+          </Typography.Title>
+        }
+      >
         {error && !ducks ? (
           <Alert
             type="error"
             showIcon
+            role="alert"
             title="Could not load the ducks"
             description={error.message}
             action={<Button onClick={() => refetch()}>Try again</Button>}
@@ -83,13 +100,17 @@ export function WarehousePage() {
           <DuckTable
             ducks={ducks}
             loading={isPending}
-            onEdit={(duck) => withLogin(() => setForm({ duck }))}
+            onEdit={(duck) => withLogin(() => setForm({ open: true, duck }))}
             onDelete={user?.role === 'staff' ? undefined : requestDelete}
           />
         )}
       </Card>
 
-      {form && <DuckForm duck={form.duck} onClose={() => setForm(null)} />}
+      <DuckForm
+        {...form}
+        onClose={() => setForm({ ...form, open: false })}
+        onSaved={(text) => message.success(text)}
+      />
       <LoginForm
         open={loginOpen}
         onClose={() => setLoginOpen(false)}

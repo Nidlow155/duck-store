@@ -39,7 +39,7 @@ export function DuckTable({ ducks, loading, onEdit, onDelete }: Props) {
           <Button
             type="link"
             size="small"
-            icon={<EditOutlined />}
+            icon={<EditOutlined aria-hidden />}
             aria-label={`Edit duck ${duck.id}`}
             onClick={() => onEdit(duck)}
           >
@@ -50,7 +50,7 @@ export function DuckTable({ ducks, loading, onEdit, onDelete }: Props) {
               type="link"
               size="small"
               danger
-              icon={<DeleteOutlined />}
+              icon={<DeleteOutlined aria-hidden />}
               aria-label={`Delete duck ${duck.id}`}
               onClick={() => onDelete(duck)}
             >
@@ -64,6 +64,7 @@ export function DuckTable({ ducks, loading, onEdit, onDelete }: Props) {
 
   return (
     <Table
+      aria-label="Duck inventory"
       rowKey="id"
       columns={columns}
       dataSource={ducks}

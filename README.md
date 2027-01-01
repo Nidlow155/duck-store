@@ -152,6 +152,18 @@ These go beyond the specification, so they leave its public behavior alone: view
 - **The API enforces roles.** The page hides Delete from staff for convenience, but the check that matters is in [auth.middleware.ts](backend/src/modules/auth/auth.middleware.ts).
 - **Logins resist guessing.** Passwords are hashed with scrypt, failed logins are limited by IP address, and the response does not reveal whether a username exists.
 
+### Accessibility
+
+Ant Design provides labeled form fields, linked error messages and dialogs that keep keyboard focus inside. We added what it does not cover:
+
+- A skip link, page landmarks, a heading structure and a title for each page.
+- Navigation made of plain links, because Ant Design's `Menu` uses roles meant for application menus.
+- Focus that returns to the button that opened a dialog, or moves to the table heading when a deleted duck's button is gone.
+- A delete confirmation that starts on Cancel, and saved and deleted messages that screen readers announce.
+- Darker secondary and placeholder text for WCAG AA contrast, and no animations for people who ask for reduced motion.
+
+A component test runs [axe](https://github.com/dequelabs/axe-core) on the list and the form. Automated checks find only some problems, so we also tested with the keyboard and at a width of 320 pixels. The app has not been tested with a screen reader.
+
 ### Testing
 
 - **API tests use a real MySQL database.** The riskiest behavior is the unique index, the locks and the transactions, which a mock would not exercise. The cost is that the tests need Docker.

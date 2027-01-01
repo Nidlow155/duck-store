@@ -1,20 +1,17 @@
 import { HomeFilled, ShoppingCartOutlined } from '@ant-design/icons';
-import { Flex, Layout as AntLayout, Menu, theme } from 'antd';
-import { Link, Outlet, useLocation } from 'react-router';
+import { Flex, Layout as AntLayout, theme } from 'antd';
+import { NavLink, Outlet } from 'react-router';
 import { AccountMenu } from '../features/auth/AccountMenu';
 
-const menuItems = [
-  { key: '/warehouse', icon: <HomeFilled />, label: <Link to="/warehouse">Warehouse</Link> },
-  { key: '/store', icon: <ShoppingCartOutlined />, label: <Link to="/store">Store</Link> },
-];
-
 export function Layout() {
-  const { pathname } = useLocation();
   const { token } = theme.useToken();
   const border = `1px solid ${token.colorBorderSecondary}`;
 
   return (
     <AntLayout style={{ minHeight: '100vh' }}>
+      <a className="skip-link" href="#main">
+        Skip to main content
+      </a>
       <AntLayout.Header style={{ height: 'auto', lineHeight: 'normal', borderBottom: border }}>
         {/* Wraps, so the header grows instead of overlapping the page on narrow screens. */}
         <Flex wrap justify="space-between" align="center" gap="small" style={{ minHeight: 48 }}>
@@ -31,9 +28,17 @@ export function Layout() {
           trigger={null}
           style={{ borderRight: border, paddingTop: 16 }}
         >
-          <Menu selectedKeys={[pathname]} items={menuItems} style={{ border: 'none' }} />
+          {/* Plain links: Ant Design's Menu uses roles meant for application menus. */}
+          <nav aria-label="Main">
+            <NavLink to="/warehouse" className="nav-link">
+              <HomeFilled aria-hidden /> <span>Warehouse</span>
+            </NavLink>
+            <NavLink to="/store" className="nav-link">
+              <ShoppingCartOutlined aria-hidden /> <span>Store</span>
+            </NavLink>
+          </nav>
         </AntLayout.Sider>
-        <AntLayout.Content style={{ padding: 24 }}>
+        <AntLayout.Content id="main" tabIndex={-1} style={{ padding: 24 }}>
           <Outlet />
         </AntLayout.Content>
       </AntLayout>

@@ -1,4 +1,4 @@
-import { Alert, Form, InputNumber, Modal, Select } from 'antd';
+import { Alert, Form, Input, InputNumber, Modal, Select } from 'antd';
 import { COLORS, SIZES, type Duck, type DuckChanges, type NewDuck } from '../../api/ducks';
 import { useCreateDuck, useUpdateDuck } from './useDucks';
 
@@ -6,12 +6,14 @@ const FORM_ID = 'duck-form';
 const toOptions = (values: readonly string[]) => values.map((value) => ({ value, label: value }));
 
 interface Props {
+  open: boolean;
   /** The duck to edit. Leave out to add a new one. */
   duck?: Duck;
   onClose: () => void;
+  onSaved: (message: string) => void;
 }
 
-export function DuckForm({ duck, onClose }: Props) {
+export function DuckForm({ open, duck, onClose, onSaved }: Props) {
   const createDuck = useCreateDuck();
   const updateDuck = useUpdateDuck();
   const isEditing = duck !== undefined;
@@ -19,7 +21,12 @@ export function DuckForm({ duck, onClose }: Props) {
 
   function handleFinish(values: NewDuck) {
     if (!duck) {
-      createDuck.mutate(values, { onSuccess: onClose });
+      createDuck.mutate(values, {
+        onSuccess: ({ id, quantity }) => {
+          onClose();
+          onSaved(`Duck ${id} saved. Its quantity is now ${quantity.toLocaleString('en-US')}`);
+        },
+      });
       return;
     }
 
@@ -28,17 +35,30 @@ export function DuckForm({ duck, onClose }: Props) {
     if (values.price !== duck.price) changes.price = values.price;
     if (values.quantity !== duck.quantity) changes.quantity = values.quantity;
     if (Object.keys(changes).length === 0) return onClose();
-    updateDuck.mutate({ id: duck.id, changes }, { onSuccess: onClose });
+    updateDuck.mutate(
+      { id: duck.id, changes },
+      {
+        onSuccess: () => {
+          onClose();
+          onSaved(`Duck ${duck.id} updated`);
+        },
+      },
+    );
   }
 
   return (
     <Modal
-      open
+      open={open}
       title={isEditing ? 'Edit Duck' : 'Add Duck'}
       okText={isEditing ? 'Save Changes' : 'Add Duck'}
       okButtonProps={{ htmlType: 'submit', form: FORM_ID }}
       confirmLoading={createDuck.isPending || updateDuck.isPending}
       onCancel={onClose}
+      afterClose={() => {
+        createDuck.reset();
+        updateDuck.reset();
+      }}
+      destroyOnHidden
     >
       <Form<NewDuck>
         id={FORM_ID}
@@ -47,16 +67,30 @@ export function DuckForm({ duck, onClose }: Props) {
         initialValues={duck}
         onFinish={handleFinish}
       >
-        <Form.Item name="color" label="Color" rules={[{ required: true }]}>
-          <Select placeholder="Select a color" options={toOptions(COLORS)} disabled={isEditing} />
+        <Form.Item name="color" label="Color" rules={[{ required: true, message: 'Select a color' }]}>
+          {isEditing ? (
+            <Input readOnly variant="filled" />
+          ) : (
+            <Select autoFocus placeholder="Select a color" options={toOptions(COLORS)} />
+          )}
         </Form.Item>
-        <Form.Item name="size" label="Size" rules={[{ required: true }]}>
-          <Select placeholder="Select a size" options={toOptions(SIZES)} disabled={isEditing} />
+        <Form.Item name="size" label="Size" rules={[{ required: true, message: 'Select a size' }]}>
+          {isEditing ? (
+            <Input readOnly variant="filled" />
+          ) : (
+            <Select placeholder="Select a size" options={toOptions(SIZES)} />
+          )}
         </Form.Item>
-        <Form.Item name="price" label="Price (USD)" rules={[{ required: true }]}>
-          <InputNumber min={0.01} max={999_999.99} precision={2} style={{ width: '100%' }} />
+        <Form.Item name="price" label="Price (USD)" rules={[{ required: true, message: 'Enter a price' }]}>
+          <InputNumber
+            autoFocus={isEditing}
+            min={0.01}
+            max={999_999.99}
+            precision={2}
+            style={{ width: '100%' }}
+          />
         </Form.Item>
-        <Form.Item name="quantity" label="Quantity" rules={[{ required: true }]}>
+        <Form.Item name="quantity" label="Quantity" rules={[{ required: true, message: 'Enter a quantity' }]}>
           <InputNumber
             min={isEditing ? 0 : 1}
             max={2_147_483_647}
@@ -64,7 +98,7 @@ export function DuckForm({ duck, onClose }: Props) {
             style={{ width: '100%' }}
           />
         </Form.Item>
-        {error && <Alert type="error" showIcon title={error.message} />}
+        {error && <Alert type="error" showIcon role="alert" title={error.message} />}
       </Form>
     </Modal>
   );
