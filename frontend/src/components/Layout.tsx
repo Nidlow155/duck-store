@@ -1,6 +1,7 @@
 import { HomeFilled, MoonOutlined, ShoppingCartOutlined, SunOutlined } from '@ant-design/icons';
-import { Button, Flex, Layout as AntLayout, theme } from 'antd';
+import { Button, Flex, Layout as AntLayout } from 'antd';
 import { NavLink, Outlet } from 'react-router';
+import styles from './Layout.module.css';
 
 interface Props {
   isDark: boolean;
@@ -8,17 +9,14 @@ interface Props {
 }
 
 export function Layout({ isDark, onToggleDarkMode }: Props) {
-  const { token } = theme.useToken();
-  const border = `1px solid ${token.colorBorderSecondary}`;
-
   return (
-    <AntLayout style={{ minHeight: '100vh' }}>
-      <a className="skip-link" href="#main">
+    <AntLayout className={styles.layout}>
+      <a className={styles.skipLink} href="#main">
         Skip to main content
       </a>
-      <AntLayout.Header style={{ borderBottom: border }}>
+      <AntLayout.Header className={styles.header}>
         <Flex justify="space-between" align="center">
-          <span style={{ fontSize: 20, fontWeight: 600 }}>Duck Store Platform</span>
+          <span className={styles.appName}>Duck Store Platform</span>
           <Button
             type="text"
             icon={isDark ? <SunOutlined aria-hidden /> : <MoonOutlined aria-hidden />}
@@ -34,19 +32,19 @@ export function Layout({ isDark, onToggleDarkMode }: Props) {
           breakpoint="md"
           collapsedWidth={64}
           trigger={null}
-          style={{ borderRight: border, paddingTop: 16 }}
+          className={styles.sidebar}
         >
           {/* Plain links: Ant Design's Menu uses roles meant for application menus. */}
           <nav aria-label="Main">
-            <NavLink to="/warehouse" className="nav-link">
+            <NavLink to="/warehouse" className={styles.navLink}>
               <HomeFilled aria-hidden /> <span>Warehouse</span>
             </NavLink>
-            <NavLink to="/store" className="nav-link">
+            <NavLink to="/store" className={styles.navLink}>
               <ShoppingCartOutlined aria-hidden /> <span>Store</span>
             </NavLink>
           </nav>
         </AntLayout.Sider>
-        <AntLayout.Content id="main" tabIndex={-1} style={{ padding: 24 }}>
+        <AntLayout.Content id="main" tabIndex={-1} className={styles.content}>
           <Outlet />
         </AntLayout.Content>
       </AntLayout>
