@@ -5,15 +5,19 @@ import {
   MAX_QUANTITY,
   SIZES,
   type Duck,
-  type DuckChanges,
   type NewDuck,
 } from '../../api/ducks';
+import {
+  describeAddedDuck,
+  formatNumber,
+  getDuckChanges,
+  hasWholeCents,
+} from './duck-form.utils';
 import { useCreateDuck, useUpdateDuck } from './useDucks';
 
 const FORM_ID = 'duck-form';
 const REQUIRED_FIELDS = ['color', 'size', 'price', 'quantity'] as const;
 const toOptions = (values: readonly string[]) => values.map((value) => ({ value, label: value }));
-const format = (value: number) => value.toLocaleString('en-US');
 
 /**
  * Ant Design's min, max and precision settings silently change what was typed, so the form
@@ -28,7 +32,7 @@ const numberInputProps = {
 };
 
 async function checkWholeCents(_rule: unknown, price: number) {
-  if (Number(price.toFixed(2)) !== price) throw new Error('Use at most 2 decimal places');
+  if (!hasWholeCents(price)) throw new Error('Use at most 2 decimal places');
 }
 
 interface Props {
@@ -52,22 +56,15 @@ export function DuckForm({ open, duck, onClose, onSaved }: Props) {
   function handleFinish(values: NewDuck) {
     if (!duck) {
       createDuck.mutate(values, {
-        onSuccess: ({ result: { id, quantity }, created }) => {
+        onSuccess: ({ result, created }) => {
           onClose();
-          onSaved(
-            created
-              ? `Duck ${id} added`
-              : `Added ${format(values.quantity)} to existing duck ${id}. Its quantity is now ${format(quantity)}`,
-          );
+          onSaved(describeAddedDuck(result, values.quantity, created));
         },
       });
       return;
     }
 
-    // Only send what changed, so a price edit cannot undo stock sold in the meantime.
-    const changes: DuckChanges = {};
-    if (values.price !== duck.price) changes.price = values.price;
-    if (values.quantity !== duck.quantity) changes.quantity = values.quantity;
+    const changes = getDuckChanges(duck, values);
     if (Object.keys(changes).length === 0) return onClose();
     updateDuck.mutate(
       { id: duck.id, changes },
@@ -126,7 +123,7 @@ export function DuckForm({ open, duck, onClose, onSaved }: Props) {
               type: 'number',
               min: 0.01,
               max: MAX_PRICE,
-              message: `Enter a price from 0.01 to ${format(MAX_PRICE)}`,
+              message: `Enter a price from 0.01 to ${formatNumber(MAX_PRICE)}`,
             },
             { validator: checkWholeCents },
           ]}
@@ -144,7 +141,7 @@ export function DuckForm({ open, duck, onClose, onSaved }: Props) {
               type: 'integer',
               min: minQuantity,
               max: MAX_QUANTITY,
-              message: `Enter a whole number from ${minQuantity} to ${format(MAX_QUANTITY)}`,
+              message: `Enter a whole number from ${minQuantity} to ${formatNumber(MAX_QUANTITY)}`,
             },
           ]}
         >

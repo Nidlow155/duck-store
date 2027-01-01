@@ -138,6 +138,12 @@ Each backend module has three layers: **routes** handle HTTP, **services** hold 
 - **The form never corrects numbers silently.** Ant Design's number field can turn -5 into the minimum price without saying so. We turned that off and show an error, because a wrong price that looks valid is worse than a message.
 - **The edit form sends only changed fields.** Otherwise, saving a new price would also send back an old quantity and undo any sales made in the meantime.
 
+### Frontend
+
+- **Logic is separate from components.** Requests are in `api/`, loading and saving are in [useDucks.ts](frontend/src/features/ducks/useDucks.ts), and the form's own logic is in [duck-form.utils.ts](frontend/src/features/ducks/duck-form.utils.ts). Those are plain functions, so they are tested without rendering anything.
+- **There is no reducer or context of our own.** TanStack Query already stores and shares the server's data, and copying it elsewhere would create two versions to keep in sync. Ant Design manages the form fields. What remains is one `useState` for which form is open. We would add a reducer if several values had to change together, as in a multi-step checkout, and a context if distant components shared state, such as a shopping cart.
+- **Nothing is memoized.** The table is small, and typing in the form does not render it again because the form keeps its own state. Memoizing would add code without a visible gain. For a list of hundreds of ducks, we would add pagination first, then measure before using `React.memo` and `useCallback`.
+
 ### Pricing and packaging
 
 - **Country rates are in a table; the other rates are in code.** Country rates are a list that grows and changes independently of the logic, so they should not need a release. Package and shipping charges have different shapes, such as percentages, flat fees, and per-unit fees with a threshold. They are clearer as code than as configuration.
