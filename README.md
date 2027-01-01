@@ -2,6 +2,10 @@
 
 [![CI](https://github.com/Nidlow155/duck-api/actions/workflows/ci.yml/badge.svg)](https://github.com/Nidlow155/duck-api/actions/workflows/ci.yml)
 
+> **This is the `with-auth` branch:** the same app as [`master`](https://github.com/Nidlow155/duck-api), plus a login and roles. They are kept separate because the specification does not ask for a login, and requiring one gets in the way of trying the app.
+>
+> If you have already run `master`, your data is kept. Run `npm install`, `npm run db:migrate` and `npm run db:seed` to add the demo accounts.
+
 An online shop for rubber ducks, in two modules:
 
 - **Warehouse**: list, add, edit and delete ducks (API and web page).
@@ -29,11 +33,20 @@ You need Node 22.12 or later and Docker.
 npm install
 npm run db:up        # start MySQL and wait until it is ready
 npm run db:migrate   # create the tables and add the country rates
-npm run db:seed      # add the ducks from the mockup
+npm run db:seed      # add the ducks from the mockup and two demo accounts
 npm run dev          # start the API and the web app
 ```
 
 Open http://localhost:5173. The API runs on http://localhost:3000. Both ways of running the app share one database.
+
+### Accounts
+
+Anyone can view ducks and place orders. Changing ducks needs a login:
+
+| Username | Password | Can do |
+|---|---|---|
+| `admin` | `admin-demo` | Add, edit and delete ducks |
+| `staff` | `staff-demo` | Add and edit ducks |
 
 ### Commands and settings
 
@@ -45,24 +58,40 @@ Open http://localhost:5173. The API runs on http://localhost:3000. Both ways of 
 | `npm run db:down` | Stop MySQL and keep its data |
 | `npm run db:reset` | Delete all local data and start again with the seed data |
 
-MySQL uses port 3307 to avoid clashing with a local install. The defaults can be changed with the `PORT`, `APP_PORT`, `MYSQL_PORT`, `DATABASE_URL` and `TEST_DATABASE_URL` environment variables. If you change `MYSQL_PORT`, set both database URLs to match.
+MySQL uses port 3307 to avoid clashing with a local install. The defaults can be changed with the `PORT`, `APP_PORT`, `MYSQL_PORT`, `DATABASE_URL` and `TEST_DATABASE_URL` environment variables. If you change `MYSQL_PORT`, set both database URLs to match. Set `JWT_SECRET` to keep people logged in when the API restarts. It is required when `NODE_ENV` is `production`.
 
 ## API
 
 **Try it in the browser at http://localhost:3000/api/docs.** (With Docker alone, use port 8080.) The page lists every endpoint and has ready-made orders to send.
 
-| Endpoint | Behavior |
-| --- | --- |
-| `GET /api/ducks` | Active ducks, highest quantity first |
-| `GET /api/ducks/:id` | One duck |
-| `POST /api/ducks` | `201` if created, `200` if added to an existing duck |
-| `PATCH /api/ducks/:id` | Changes price, quantity or both |
-| `DELETE /api/ducks/:id` | Marks the duck as deleted |
-| `POST /api/orders` | Places an order |
+| Endpoint | Who | Behavior |
+|---|---|---|
+| `GET /api/ducks` | Anyone | Active ducks, highest quantity first |
+| `GET /api/ducks/:id` | Anyone | One duck |
+| `POST /api/ducks` | Staff, admin | `201` if created, `200` if added to an existing duck |
+| `PATCH /api/ducks/:id` | Staff, admin | Changes price, quantity or both |
+| `DELETE /api/ducks/:id` | Admin | Marks the duck as deleted |
+| `POST /api/orders` | Anyone | Places an order |
+| `POST /api/auth/login` | Anyone | Returns a token and sets the session cookie |
+| `POST /api/auth/logout` | Anyone | Clears the session cookie |
+| `GET /api/auth/session` | Anyone | The logged-in user, or `null` |
 
-Errors look like `{ "error": { "code", "message", "details" } }`.
+Errors look like `{ "error": { "code", "message", "details" } }`. A request without a valid login gets `401`, and one the role does not allow gets `403`.
 
-To place an order from the command line:
+To change ducks from the command line, log in and send the token from the response:
+
+```sh
+curl -X POST http://localhost:3000/api/auth/login \
+  -H 'Content-Type: application/json' \
+  -d '{"username":"admin","password":"admin-demo"}'
+
+curl -X PATCH http://localhost:3000/api/ducks/1 \
+  -H 'Authorization: Bearer <token>' \
+  -H 'Content-Type: application/json' \
+  -d '{"quantity":1900}'
+```
+
+To place an order, no login is needed:
 
 ```sh
 curl -X POST http://localhost:3000/api/orders \
@@ -103,11 +132,12 @@ This is optional: orders work without it. Send an `Idempotency-Key` header with 
 backend/src/
   modules/warehouse/   ducks
   modules/store/       orders, with packaging/ and pricing/
+  modules/auth/        login, tokens and roles
   docs/                interactive API documentation
   shared/              validation and error handling
   db/                  schema, migrations and seed data
 frontend/src/
-  pages/  features/ducks/  components/  api/
+  pages/  features/ducks/  features/auth/  components/  api/
 ```
 
 Each backend module has three layers: **routes** handle HTTP, **services** hold the business rules, and **repositories** hold the queries.
@@ -141,7 +171,7 @@ Each backend module has three layers: **routes** handle HTTP, **services** hold 
 ### Frontend
 
 - **Logic is separate from components.** Requests are in `api/`, loading and saving are in [useDucks.ts](frontend/src/features/ducks/useDucks.ts), and the form's own logic is in [duck-form.utils.ts](frontend/src/features/ducks/duck-form.utils.ts). Those are plain functions, so they are tested without rendering anything.
-- **There is no reducer or context of our own.** TanStack Query already stores and shares the server's data, and copying it elsewhere would create two versions to keep in sync. Ant Design manages the form fields. What remains is one `useState` for which form is open. We would add a reducer if several values had to change together, as in a multi-step checkout, and a context if distant components shared state, such as a shopping cart.
+- **There is no reducer or context of our own.** TanStack Query already stores and shares the server's data, and copying it elsewhere would create two versions to keep in sync. Ant Design manages the form fields. What remains is a few `useState` values for which dialog is open and what to do after a login. We would add a reducer if several values had to change together, as in a multi-step checkout, and a context if distant components shared state, such as a shopping cart.
 - **Nothing is memoized.** The table is small, and typing in the form does not render it again because the form keeps its own state. Memoizing would add code without a visible gain. For a list of hundreds of ducks, we would add pagination first, then measure before using `React.memo` and `useCallback`.
 
 ### Pricing and packaging
@@ -150,6 +180,15 @@ Each backend module has three layers: **routes** handle HTTP, **services** hold 
 - **A migration adds the country rates, not the seed script.** The seed is optional sample data. If the rates were part of it, skipping it would silently charge every country the 15% default.
 - **Pricing rules do not use the database.** The order service looks up the country rate and passes it in, so every rule can be tested as a plain function.
 - **Money is calculated with `decimal.js`.** JavaScript numbers cannot represent most cent values exactly. Each line is rounded to cents, so the lines always add up to the total.
+
+### Authentication and authorization
+
+These go beyond the specification, so they leave its public behavior alone: viewing ducks and placing orders work without a login.
+
+- **JSON Web Tokens.** The API can check a token without a database query or a session store. The cost is that a token cannot be revoked, and a role change does not apply until the next login. Tokens last one hour to limit this.
+- **The browser keeps its token in an `httpOnly` cookie.** Unlike `localStorage`, page scripts cannot read it, so an injected script cannot steal it. `SameSite=Strict` stops other sites from using it. Other API clients can send the same token in an `Authorization` header.
+- **The API enforces roles.** The page hides Delete from staff for convenience, but the check that matters is in [auth.middleware.ts](backend/src/modules/auth/auth.middleware.ts).
+- **Logins resist guessing.** Passwords are hashed with scrypt, failed logins are limited by IP address, and the response does not reveal whether a username exists.
 
 ### Accessibility
 
@@ -174,23 +213,12 @@ A component test runs [axe](https://github.com/dequelabs/axe-core) on the list a
 
 ### Running and checking
 
-- **One command runs everything.** `docker compose up` builds one image in which Express also serves the web page, so there is no second server or cross-origin setup. It is a demo setup: a real deployment would need a login, HTTPS and its own database passwords.
+- **One command runs everything.** `docker compose up` builds one image in which Express also serves the web page, so there is no second server or cross-origin setup. It is a demo setup: a real deployment would set `NODE_ENV=production` and `JWT_SECRET`, use HTTPS, and not seed demo accounts.
 - **Every push is checked on GitHub.** One job runs the linter, build and tests. Another starts the Docker version from nothing and places an order, so the quick start above is tested too.
 
 ## Future work
 
-### Authentication and roles
-
-A real store would not let anyone change its inventory, so this would come first. It is already built and tested on the [`with-auth`](https://github.com/Nidlow155/duck-api/tree/with-auth) branch, with tokens (JWT) in an `httpOnly` cookie, hashed passwords, limits on failed logins, and two roles: staff can add and edit ducks, and only admins can delete them.
-
-We removed it from `master` after trying the app as a reviewer would. The specification does not ask for a login, yet adding, editing and deleting ducks all stopped to ask for one, and direct API calls to those endpoints failed with `401`. Following the specification mattered more than the extra feature.
-
-Until it is added, **do not put this app on a public network**: anyone who can reach it can change the inventory.
-
-To try that branch, switch to it and run `npm install` and `npm run db:reset`. The reset deletes local data, and is needed because the two versions have different tables. Run both again after switching back.
-
-### Other improvements
-
+- **User management:** registration, password changes and a way to cancel a token before it expires.
 - **Country rate management:** endpoints or a page for changing rates, which now takes a database change.
 - **Pagination and filtering** for the duck list, once there are too many ducks for one page.
 - **Order history:** orders are saved, but there is no endpoint for reading them.

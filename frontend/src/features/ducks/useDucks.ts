@@ -1,5 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { ApiError } from '../../api/client';
 import { duckApi, type DuckChanges } from '../../api/ducks';
+import { sessionKey } from '../auth/useSession';
 
 const queryKey = ['ducks'];
 
@@ -11,6 +13,12 @@ function useDuckMutation<Input, Output>(mutationFn: (input: Input) => Promise<Ou
   return useMutation({
     mutationFn,
     onSuccess: () => queryClient.invalidateQueries({ queryKey }),
+    onError: (error) => {
+      // The session ended, so let the page show that the user is logged out.
+      if (error instanceof ApiError && error.status === 401) {
+        return queryClient.invalidateQueries({ queryKey: sessionKey });
+      }
+    },
   });
 }
 

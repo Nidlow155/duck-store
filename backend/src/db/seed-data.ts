@@ -10,3 +10,9 @@ export const mockupDucks: (typeof ducks.$inferInsert)[] = [
   { id: 6, color: 'Yellow', size: 'XLarge', price: 25, quantity: 5000 },
   { id: 7, color: 'Red', size: 'XSmall', price: 8, quantity: 300 },
 ];
+
+// These passwords are public, so never seed a real deployment.
+export const demoUsers = [
+  { username: 'admin', password: 'admin-demo', role: 'admin' },
+  { username: 'staff', password: 'staff-demo', role: 'staff' },
+] as const;

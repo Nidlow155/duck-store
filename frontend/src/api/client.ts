@@ -1,3 +1,12 @@
+export class ApiError extends Error {
+  constructor(
+    readonly status: number,
+    message: string,
+  ) {
+    super(message);
+  }
+}
+
 async function send(path: string, method: string, body?: unknown): Promise<Response> {
   const response = await fetch(`/api${path}`, {
     method,
@@ -7,7 +16,10 @@ async function send(path: string, method: string, body?: unknown): Promise<Respo
   if (!response.ok) {
     // The body is not JSON when the API is unreachable and the proxy answers instead.
     const payload = await response.json().catch(() => null);
-    throw new Error(payload?.error?.message ?? 'The server could not be reached');
+    throw new ApiError(
+      response.status,
+      payload?.error?.message ?? 'The server could not be reached',
+    );
   }
   return response;
 }

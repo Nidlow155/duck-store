@@ -12,6 +12,6 @@ export const theme: ThemeConfig = {
     motion: !window.matchMedia('(prefers-reduced-motion: reduce)').matches,
   },
   components: {
-    Layout: { headerBg: '#ffffff', siderBg: '#ffffff', bodyBg: '#f9fafc', headerPadding: '0 24px' },
+    Layout: { headerBg: '#ffffff', siderBg: '#ffffff', bodyBg: '#f9fafc', headerPadding: '8px 24px' },
   },
 };
