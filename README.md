@@ -171,7 +171,8 @@ Each backend module has three layers: **routes** handle HTTP, **services** hold 
 ### Frontend
 
 - **Logic is separate from components.** Requests are in `api/`, loading and saving are in [useDucks.ts](frontend/src/features/ducks/useDucks.ts), and the form's own logic is in [duck-form.utils.ts](frontend/src/features/ducks/duck-form.utils.ts). Those are plain functions, so they are tested without rendering anything.
-- **There is no reducer or context of our own.** TanStack Query already stores and shares the server's data, and copying it elsewhere would create two versions to keep in sync. Ant Design manages the form fields. What remains is a few `useState` values for which dialog is open and what to do after a login. We would add a reducer if several values had to change together, as in a multi-step checkout, and a context if distant components shared state, such as a shopping cart.
+- **There is no reducer or context of our own.** TanStack Query already stores and shares the server's data, and copying it elsewhere would create two versions to keep in sync. Ant Design manages the form fields. What remains is a few `useState` values: which dialog is open, what to do after a login, and dark mode. We would add a reducer if several values had to change together, as in a multi-step checkout, and a context if distant components shared state, such as a shopping cart.
+- **Dark mode uses Ant Design's theme.** The app starts in light mode, like the mockup, and remembers a change in the browser's local storage. The choice lives in [App.tsx](frontend/src/App.tsx) and is passed down one level, so it does not need a context either.
 - **Nothing is memoized.** The table is small, and typing in the form does not render it again because the form keeps its own state. Memoizing would add code without a visible gain. For a list of hundreds of ducks, we would add pagination first, then measure before using `React.memo` and `useCallback`.
 
 ### Pricing and packaging
@@ -198,7 +199,7 @@ Ant Design provides labeled form fields, linked error messages and dialogs that 
 - Navigation made of plain links, because Ant Design's `Menu` uses roles meant for application menus.
 - Focus that returns to the button that opened a dialog, or moves to the table heading when a deleted duck's button is gone.
 - A delete confirmation that starts on Cancel, and saved and deleted messages that screen readers announce.
-- Darker secondary and placeholder text for WCAG AA contrast, and no animations for people who ask for reduced motion.
+- Secondary and placeholder text with WCAG AA contrast, in light and dark mode, and no animations for people who ask for reduced motion.
 
 A component test runs [axe](https://github.com/dequelabs/axe-core) on the list and the form. Automated checks find only some problems, so we also tested with the keyboard and at a width of 320 pixels. The app has not been tested with a screen reader.
 

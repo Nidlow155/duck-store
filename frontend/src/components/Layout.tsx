@@ -1,9 +1,14 @@
-import { HomeFilled, ShoppingCartOutlined } from '@ant-design/icons';
-import { Flex, Layout as AntLayout, theme } from 'antd';
+import { HomeFilled, MoonOutlined, ShoppingCartOutlined, SunOutlined } from '@ant-design/icons';
+import { Button, Flex, Layout as AntLayout, Space, theme } from 'antd';
 import { NavLink, Outlet } from 'react-router';
 import { AccountMenu } from '../features/auth/AccountMenu';
 
-export function Layout() {
+interface Props {
+  isDark: boolean;
+  onToggleDarkMode: () => void;
+}
+
+export function Layout({ isDark, onToggleDarkMode }: Props) {
   const { token } = theme.useToken();
   const border = `1px solid ${token.colorBorderSecondary}`;
 
@@ -16,7 +21,15 @@ export function Layout() {
         {/* Wraps, so the header grows instead of overlapping the page on narrow screens. */}
         <Flex wrap justify="space-between" align="center" gap="small" style={{ minHeight: 48 }}>
           <span style={{ fontSize: 20, fontWeight: 600 }}>Duck Store Platform</span>
-          <AccountMenu />
+          <Space>
+            <AccountMenu />
+            <Button
+              type="text"
+              icon={isDark ? <SunOutlined aria-hidden /> : <MoonOutlined aria-hidden />}
+              aria-label={`Switch to ${isDark ? 'light' : 'dark'} mode`}
+              onClick={onToggleDarkMode}
+            />
+          </Space>
         </Flex>
       </AntLayout.Header>
       <AntLayout>
