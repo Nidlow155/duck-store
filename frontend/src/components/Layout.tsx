@@ -1,8 +1,13 @@
-import { HomeFilled, ShoppingCartOutlined } from '@ant-design/icons';
-import { Layout as AntLayout, theme } from 'antd';
+import { HomeFilled, MoonOutlined, ShoppingCartOutlined, SunOutlined } from '@ant-design/icons';
+import { Button, Flex, Layout as AntLayout, theme } from 'antd';
 import { NavLink, Outlet } from 'react-router';
 
-export function Layout() {
+interface Props {
+  isDark: boolean;
+  onToggleDarkMode: () => void;
+}
+
+export function Layout({ isDark, onToggleDarkMode }: Props) {
   const { token } = theme.useToken();
   const border = `1px solid ${token.colorBorderSecondary}`;
 
@@ -11,8 +16,16 @@ export function Layout() {
       <a className="skip-link" href="#main">
         Skip to main content
       </a>
-      <AntLayout.Header style={{ borderBottom: border, fontSize: 20, fontWeight: 600 }}>
-        Duck Store Platform
+      <AntLayout.Header style={{ borderBottom: border }}>
+        <Flex justify="space-between" align="center">
+          <span style={{ fontSize: 20, fontWeight: 600 }}>Duck Store Platform</span>
+          <Button
+            type="text"
+            icon={isDark ? <SunOutlined aria-hidden /> : <MoonOutlined aria-hidden />}
+            aria-label={`Switch to ${isDark ? 'light' : 'dark'} mode`}
+            onClick={onToggleDarkMode}
+          />
+        </Flex>
       </AntLayout.Header>
       <AntLayout>
         <AntLayout.Sider
