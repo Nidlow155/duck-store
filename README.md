@@ -15,11 +15,18 @@ You need Node 22.12 or later and Docker.
 npm install
 npm run db:up        # start MySQL and wait until it is ready
 npm run db:migrate   # create the tables and add the country rates
-npm run db:seed      # add the ducks from the mockup
+npm run db:seed      # add the ducks from the mockup and two demo accounts
 npm run dev          # start the API and the web app
 ```
 
 Open http://localhost:5173. The API runs on http://localhost:3000.
+
+Anyone can view ducks and place orders. Changing ducks needs a login:
+
+| Username | Password | Can do |
+|---|---|---|
+| `admin` | `admin-demo` | Add, edit and delete ducks |
+| `staff` | `staff-demo` | Add and edit ducks |
 
 | Command | Purpose |
 |---|---|
@@ -27,22 +34,40 @@ Open http://localhost:5173. The API runs on http://localhost:3000.
 | `npm run lint` | Lint |
 | `npm run build` | Type-check and build |
 | `npm run db:down` | Stop MySQL and keep its data |
-| `npm run db:reset` | Delete all local data and start again with the mockup ducks |
+| `npm run db:reset` | Delete all local data and start again with the seed data |
 
-MySQL uses port 3307 to avoid clashing with a local install. The defaults can be changed with the `PORT`, `MYSQL_PORT`, `DATABASE_URL` and `TEST_DATABASE_URL` environment variables. If you change `MYSQL_PORT`, set both database URLs to match.
+MySQL uses port 3307 to avoid clashing with a local install. The defaults can be changed with the `PORT`, `MYSQL_PORT`, `DATABASE_URL` and `TEST_DATABASE_URL` environment variables. If you change `MYSQL_PORT`, set both database URLs to match. Set `JWT_SECRET` to keep people logged in when the API restarts. It is required when `NODE_ENV` is `production`.
 
 ## API
 
-| Endpoint | Behavior |
-|---|---|
-| `GET /api/ducks` | Active ducks, highest quantity first |
-| `GET /api/ducks/:id` | One duck |
-| `POST /api/ducks` | `201` if created, `200` if added to an existing duck |
-| `PATCH /api/ducks/:id` | Changes price, quantity or both |
-| `DELETE /api/ducks/:id` | Marks the duck as deleted |
-| `POST /api/orders` | Places an order |
+| Endpoint | Who | Behavior |
+|---|---|---|
+| `GET /api/ducks` | Anyone | Active ducks, highest quantity first |
+| `GET /api/ducks/:id` | Anyone | One duck |
+| `POST /api/ducks` | Staff, admin | `201` if created, `200` if added to an existing duck |
+| `PATCH /api/ducks/:id` | Staff, admin | Changes price, quantity or both |
+| `DELETE /api/ducks/:id` | Admin | Marks the duck as deleted |
+| `POST /api/orders` | Anyone | Places an order |
+| `POST /api/auth/login` | Anyone | Returns a token and sets the session cookie |
+| `POST /api/auth/logout` | Anyone | Clears the session cookie |
+| `GET /api/auth/session` | Anyone | The logged-in user, or `null` |
 
-Errors look like `{ "error": { "code", "message", "details" } }`.
+Errors look like `{ "error": { "code", "message", "details" } }`. A request without a valid login gets `401`, and one the role does not allow gets `403`.
+
+To change ducks from the command line, log in and send the token from the response:
+
+```sh
+curl -X POST http://localhost:3000/api/auth/login \
+  -H 'Content-Type: application/json' \
+  -d '{"username":"admin","password":"admin-demo"}'
+
+curl -X PATCH http://localhost:3000/api/ducks/1 \
+  -H 'Authorization: Bearer <token>' \
+  -H 'Content-Type: application/json' \
+  -d '{"quantity":1900}'
+```
+
+To place an order, no login is needed:
 
 ```sh
 curl -X POST http://localhost:3000/api/orders \
@@ -79,10 +104,11 @@ curl -X POST http://localhost:3000/api/orders \
 backend/src/
   modules/warehouse/   ducks
   modules/store/       orders, with packaging/ and pricing/
+  modules/auth/        login, tokens and roles
   shared/              validation and error handling
   db/                  schema, migrations and seed data
 frontend/src/
-  pages/  features/ducks/  components/  api/
+  pages/  features/ducks/  features/auth/  components/  api/
 ```
 
 Each backend module has three layers: **routes** handle HTTP, **services** hold the business rules, and **repositories** hold the queries.
@@ -97,7 +123,7 @@ Each backend module has three layers: **routes** handle HTTP, **services** hold 
 
 ### Stack
 
-- **Express with a small layered structure.** The API has six endpoints, so a larger framework would add more concepts than it saves. Dependencies are passed in by hand in [app.ts](backend/src/app.ts). The cost is that structure and validation are our responsibility.
+- **Express with a small layered structure.** The API is small, so a larger framework would add more concepts than it saves. Dependencies are passed in by hand in [app.ts](backend/src/app.ts). The cost is that structure and validation are our responsibility.
 - **MySQL.** The specification asks for integer IDs, and orders need exact prices and a transaction across two tables. A relational database provides all of these directly.
 - **Drizzle.** It gives typed queries and migrations while staying close to SQL. The two most important queries, "insert or add quantity" and the locking read, can be written without leaving it.
 - **Ant Design.** The page is a table, a form and a confirmation, which the library already provides with accessibility and validation. The cost is a larger download: about 350 KB compressed, compared with 95 KB for handwritten components.
@@ -117,13 +143,22 @@ Each backend module has three layers: **routes** handle HTTP, **services** hold 
 - **Pricing rules do not use the database.** The order service looks up the country rate and passes it in, so every rule can be tested as a plain function.
 - **Money is calculated with `decimal.js`.** JavaScript numbers cannot represent most cent values exactly. Each line is rounded to cents, so the lines always add up to the total.
 
+### Authentication and authorization
+
+These go beyond the specification, so they leave its public behavior alone: viewing ducks and placing orders work without a login.
+
+- **JSON Web Tokens.** The API can check a token without a database query or a session store. The cost is that a token cannot be revoked, and a role change does not apply until the next login. Tokens last one hour to limit this.
+- **The browser keeps its token in an `httpOnly` cookie.** Unlike `localStorage`, page scripts cannot read it, so an injected script cannot steal it. `SameSite=Strict` stops other sites from using it. Other API clients can send the same token in an `Authorization` header.
+- **The API enforces roles.** The page hides Delete from staff for convenience, but the check that matters is in [auth.middleware.ts](backend/src/modules/auth/auth.middleware.ts).
+- **Logins resist guessing.** Passwords are hashed with scrypt, failed logins are limited by IP address, and the response does not reveal whether a username exists.
+
 ### Testing
 
 - **API tests use a real MySQL database.** The riskiest behavior is the unique index, the locks and the transactions, which a mock would not exercise. The cost is that the tests need Docker.
 
 ### Left out on purpose
 
-Authentication, pagination and endpoints for managing country rates are not in the specification. A production version would need them.
+Pagination, user registration, token revocation and endpoints for managing users and country rates are not included. A production version would need them.
 
 ## Assumptions
 

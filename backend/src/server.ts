@@ -4,7 +4,7 @@ import { createDatabase } from './db/client.js';
 
 const { db } = createDatabase(config.databaseUrl);
 
-createApp(db).listen(config.port, (error) => {
+createApp(db, config).listen(config.port, (error) => {
   if (error) throw error;
   console.log(`API listening on http://localhost:${config.port}`);
 });

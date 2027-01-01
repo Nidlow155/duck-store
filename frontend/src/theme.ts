@@ -9,6 +9,6 @@ export const theme: ThemeConfig = {
     colorTextBase: '#1b2333',
   },
   components: {
-    Layout: { headerBg: '#ffffff', siderBg: '#ffffff', bodyBg: '#f9fafc', headerPadding: '0 24px' },
+    Layout: { headerBg: '#ffffff', siderBg: '#ffffff', bodyBg: '#f9fafc', headerPadding: '8px 24px' },
   },
 };

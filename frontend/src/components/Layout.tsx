@@ -1,6 +1,7 @@
 import { HomeFilled, ShoppingCartOutlined } from '@ant-design/icons';
-import { Layout as AntLayout, Menu, theme } from 'antd';
+import { Flex, Layout as AntLayout, Menu, theme } from 'antd';
 import { Link, Outlet, useLocation } from 'react-router';
+import { AccountMenu } from '../features/auth/AccountMenu';
 
 const menuItems = [
   { key: '/warehouse', icon: <HomeFilled />, label: <Link to="/warehouse">Warehouse</Link> },
@@ -14,8 +15,12 @@ export function Layout() {
 
   return (
     <AntLayout style={{ minHeight: '100vh' }}>
-      <AntLayout.Header style={{ borderBottom: border, fontSize: 20, fontWeight: 600 }}>
-        Duck Store Platform
+      <AntLayout.Header style={{ height: 'auto', lineHeight: 'normal', borderBottom: border }}>
+        {/* Wraps, so the header grows instead of overlapping the page on narrow screens. */}
+        <Flex wrap justify="space-between" align="center" gap="small" style={{ minHeight: 48 }}>
+          <span style={{ fontSize: 20, fontWeight: 600 }}>Duck Store Platform</span>
+          <AccountMenu />
+        </Flex>
       </AntLayout.Header>
       <AntLayout>
         <AntLayout.Sider
