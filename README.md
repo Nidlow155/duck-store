@@ -220,6 +220,18 @@ A component test runs [axe](https://github.com/dequelabs/axe-core) on the list a
 
 ## Future work
 
+### Translation for a global audience
+
+The app is in English only. Before deploying it to customers around the world, we would internationalize it:
+
+- **Page text** would move out of the components into translation files, using a library such as `react-i18next`. Ant Design has its own translations for its built-in text, and supports right-to-left languages.
+- **Numbers and prices** already use the browser's `Intl` formatting, but with a fixed `en-US` locale. They would follow the user's language instead. Prices would stay in US dollars, because showing other currencies is a separate feature.
+- **Colors and sizes** would keep their English values in the database and API. Only the labels people see would be translated.
+- **API errors** already include a fixed `code`, such as `INSUFFICIENT_STOCK`, which the page could use to show a translated message.
+- **Order charges** have only an English description, such as "Wood package". Each one would need a code as well, so that saved orders can be shown in any language.
+
+### Other improvements
+
 - **User management:** registration, password changes and a way to cancel a token before it expires.
 - **Country rate management:** endpoints or a page for changing rates, which now takes a database change.
 - **Pagination and filtering** for the duck list, once there are too many ducks for one page.
