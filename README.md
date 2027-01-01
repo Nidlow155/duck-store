@@ -40,6 +40,8 @@ MySQL uses port 3307 to avoid clashing with a local install. The defaults can be
 
 ## API
 
+**Try it in the browser at http://localhost:3000/api/docs.** The page lists every endpoint and has ready-made orders to send.
+
 | Endpoint | Who | Behavior |
 |---|---|---|
 | `GET /api/ducks` | Anyone | Active ducks, highest quantity first |
@@ -109,6 +111,7 @@ backend/src/
   modules/warehouse/   ducks
   modules/store/       orders, with packaging/ and pricing/
   modules/auth/        login, tokens and roles
+  docs/                interactive API documentation
   shared/              validation and error handling
   db/                  schema, migrations and seed data
 frontend/src/
@@ -168,6 +171,11 @@ Ant Design provides labeled form fields, linked error messages and dialogs that 
 - Darker secondary and placeholder text for WCAG AA contrast, and no animations for people who ask for reduced motion.
 
 A component test runs [axe](https://github.com/dequelabs/axe-core) on the list and the form. Automated checks find only some problems, so we also tested with the keyboard and at a width of 320 pixels. The app has not been tested with a screen reader.
+
+### API documentation
+
+- **The Store has no page, so its documentation is interactive.** Reviewers can send example orders and see each price breakdown without writing requests.
+- **The documented requests come from the validation schemas.** They are generated from the same code that checks each request, so they cannot disagree. Tests send every example order and check that responses match the documentation.
 
 ### Testing
 

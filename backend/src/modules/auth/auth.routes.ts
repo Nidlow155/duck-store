@@ -1,18 +1,13 @@
 import { Router, type CookieOptions } from 'express';
 import { rateLimit } from 'express-rate-limit';
-import { z } from 'zod';
 import { AppError } from '../../shared/errors.js';
 import { parse } from '../../shared/validation.js';
 import { currentUser, SESSION_COOKIE } from './auth.middleware.js';
+import { loginSchema } from './auth.schemas.js';
 import type { AuthService } from './auth.service.js';
 import { TOKEN_LIFETIME_SECONDS } from './token.js';
 
 export const MAX_FAILED_LOGINS = 10;
-
-const loginSchema = z.strictObject({
-  username: z.string().min(1).max(50),
-  password: z.string().min(1).max(200),
-});
 
 export function authRoutes(service: AuthService, secureCookies: boolean): Router {
   const router = Router();

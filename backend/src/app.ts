@@ -1,5 +1,6 @@
 import express from 'express';
 import type { Database } from './db/client.js';
+import { docsRoutes } from './docs/docs.routes.js';
 import { authenticate } from './modules/auth/auth.middleware.js';
 import { authRoutes } from './modules/auth/auth.routes.js';
 import { AuthService } from './modules/auth/auth.service.js';
@@ -28,6 +29,8 @@ export function createApp(db: Database, { jwtSecret, secureCookies }: AppOptions
   app.use('/api/auth', authRoutes(authService, secureCookies));
   app.use('/api/ducks', duckRoutes(new DuckService(new DuckRepository(db))));
   app.use('/api/orders', orderRoutes(new OrderService(db)));
+
+  app.use('/api/docs', docsRoutes());
 
   app.use(routeNotFound);
   app.use(errorHandler);
