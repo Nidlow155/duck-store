@@ -1,6 +1,7 @@
 import { DeleteOutlined, EditOutlined } from '@ant-design/icons';
 import { Button, Space, Table, type TableColumnsType } from 'antd';
 import { SIZES, type Duck } from '../../api/ducks';
+import styles from './DuckTable.module.css';
 
 const currency = new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD' });
 const integer = new Intl.NumberFormat('en-US');
@@ -26,7 +27,6 @@ export function DuckTable({ ducks, loading, onEdit, onDelete }: Props) {
       title: 'Price (USD)',
       dataIndex: 'price',
       sorter: (a, b) => a.price - b.price,
-      align: 'right',
       render: (price: number) => currency.format(price),
     },
     {
@@ -34,15 +34,13 @@ export function DuckTable({ ducks, loading, onEdit, onDelete }: Props) {
       dataIndex: 'quantity',
       sorter: (a, b) => a.quantity - b.quantity,
       defaultSortOrder: 'descend',
-      align: 'right',
       render: (quantity: number) => integer.format(quantity),
     },
     {
       title: 'Actions',
       key: 'actions',
-      align: 'center',
       render: (_, duck) => (
-        <Space>
+        <Space className={styles.actions}>
           <Button
             type="link"
             size="small"
