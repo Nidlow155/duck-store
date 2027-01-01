@@ -37,16 +37,34 @@ async function renderPage() {
       </ConfigProvider>
     </QueryClientProvider>,
   );
-  await screen.findByText('Yellow');
+  await screen.findAllByText('Yellow');
   await waitFor(() => expect(client.getQueryData(['session'])).toBeDefined());
   return userEvent.setup();
 }
 
-it('lists ducks in the order the API returns them', async () => {
+/** Finds a form field. The table's sortable headings have the same names. */
+const field = (label: string) => within(screen.getByRole('dialog')).getByLabelText(label);
+
+it('lists ducks by quantity, highest first', async () => {
   await renderPage();
   const rows = screen.getAllByRole('row').map((row) => row.textContent);
   expect(rows.at(-2)).toContain('6YellowXLarge$25.005,000');
   expect(rows.at(-1)).toContain('1RedLarge$20.001,800');
+});
+
+it('sorts by the column that is clicked, with sizes in order of size', async () => {
+  const sizes = ['Medium', 'XSmall', 'XLarge', 'Small', 'Large'] as const;
+  vi.mocked(duckApi.list).mockResolvedValue(
+    sizes.map((size, i) => ({ id: i + 1, color: 'Yellow', size, price: 10, quantity: 10 - i })),
+  );
+  const user = await renderPage();
+  const shownSizes = () =>
+    screen.getAllByText(/^(XLarge|Large|Medium|Small|XSmall)$/).map((cell) => cell.textContent);
+
+  await user.click(screen.getByRole('columnheader', { name: 'Size' }));
+  expect(shownSizes()).toEqual(['XSmall', 'Small', 'Medium', 'Large', 'XLarge']);
+  await user.click(screen.getByRole('columnheader', { name: 'Size' }));
+  expect(shownSizes()).toEqual(['XLarge', 'Large', 'Medium', 'Small', 'XSmall']);
 });
 
 it('adds a duck', async () => {
@@ -101,7 +119,7 @@ it.each([
 ])('rejects a %s of %s without changing it', async (label, value, message) => {
   const user = await renderPage();
   await user.click(screen.getByRole('button', { name: 'Edit duck 1' }));
-  const input = screen.getByLabelText(label);
+  const input = field(label);
   await user.clear(input);
   await user.type(input, value);
   await user.click(screen.getByRole('button', { name: 'Save Changes' }));
@@ -134,9 +152,9 @@ it('disables Save Changes while a field is empty, but accepts a quantity of 0', 
   const submit = screen.getByRole('button', { name: 'Save Changes' });
 
   expect(submit).toBeEnabled();
-  await user.clear(screen.getByLabelText('Quantity'));
+  await user.clear(field('Quantity'));
   expect(submit).toBeDisabled();
-  await user.type(screen.getByLabelText('Quantity'), '0');
+  await user.type(field('Quantity'), '0');
   expect(submit).toBeEnabled();
 });
 
@@ -144,8 +162,8 @@ it('limits how much can be typed', async () => {
   const user = await renderPage();
   await user.click(screen.getByRole('button', { name: 'Add Duck' }));
   for (const label of ['Price (USD)', 'Quantity']) {
-    await user.type(screen.getByLabelText(label), '9'.repeat(40));
-    expect(screen.getByLabelText(label)).toHaveValue('9'.repeat(12));
+    await user.type(field(label), '9'.repeat(40));
+    expect(field(label)).toHaveValue('9'.repeat(12));
   }
 });
 
@@ -153,10 +171,10 @@ it('edits only price and quantity, and sends only what changed', async () => {
   const user = await renderPage();
   await user.click(screen.getByRole('button', { name: 'Edit duck 1' }));
 
-  expect(screen.getByLabelText('Color')).toHaveAttribute('readonly');
-  expect(screen.getByLabelText('Size')).toHaveAttribute('readonly');
-  await user.clear(screen.getByLabelText('Price (USD)'));
-  await user.type(screen.getByLabelText('Price (USD)'), '21');
+  expect(field('Color')).toHaveAttribute('readonly');
+  expect(field('Size')).toHaveAttribute('readonly');
+  await user.clear(field('Price (USD)'));
+  await user.type(field('Price (USD)'), '21');
   await user.click(screen.getByRole('button', { name: 'Save Changes' }));
 
   await waitFor(() => expect(duckApi.update).toHaveBeenCalledWith(1, { price: 21 }));
@@ -166,7 +184,7 @@ it('keeps the form open and shows the error when saving fails', async () => {
   vi.mocked(duckApi.update).mockRejectedValue(new Error('Another duck already has this price'));
   const user = await renderPage();
   await user.click(screen.getByRole('button', { name: 'Edit duck 1' }));
-  await user.type(screen.getByLabelText('Quantity'), '0');
+  await user.type(field('Quantity'), '0');
   await user.click(screen.getByRole('button', { name: 'Save Changes' }));
 
   expect(await screen.findByRole('alert')).toHaveTextContent('Another duck already has this price');
@@ -224,7 +242,7 @@ it('has no accessibility violations that axe can detect', async () => {
   expect(await audit()).toEqual([]);
 
   await user.click(screen.getByRole('button', { name: 'Add Duck' }));
-  await user.type(screen.getByLabelText('Price (USD)'), '-5');
+  await user.type(field('Price (USD)'), '-5');
   await user.tab();
   expect(await screen.findByText(/^Enter a price from/)).toBeInTheDocument();
   expect(await audit()).toEqual([]);
