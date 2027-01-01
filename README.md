@@ -1,1 +1,1 @@
-# duck-api
+# Duck API
