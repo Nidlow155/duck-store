@@ -105,6 +105,35 @@ it.each([
   expect(duckApi.update).not.toHaveBeenCalled();
 });
 
+it('enables Add Duck only once every required field is filled in', async () => {
+  const user = await renderPage();
+  await user.click(screen.getByRole('button', { name: 'Add Duck' }));
+  const form = within(screen.getByRole('dialog', { name: 'Add Duck' }));
+  const submit = form.getByRole('button', { name: 'Add Duck' });
+
+  expect(submit).toBeDisabled();
+  await user.click(form.getByLabelText('Color'));
+  await user.click(await screen.findByTitle('Green'));
+  await user.click(form.getByLabelText('Size'));
+  await user.click(await screen.findByTitle('Small'));
+  await user.type(form.getByLabelText('Price (USD)'), '9.5');
+  expect(submit).toBeDisabled();
+  await user.type(form.getByLabelText('Quantity'), '30');
+  expect(submit).toBeEnabled();
+});
+
+it('disables Save Changes while a field is empty, but accepts a quantity of 0', async () => {
+  const user = await renderPage();
+  await user.click(screen.getByRole('button', { name: 'Edit duck 1' }));
+  const submit = screen.getByRole('button', { name: 'Save Changes' });
+
+  expect(submit).toBeEnabled();
+  await user.clear(screen.getByLabelText('Quantity'));
+  expect(submit).toBeDisabled();
+  await user.type(screen.getByLabelText('Quantity'), '0');
+  expect(submit).toBeEnabled();
+});
+
 it('limits how much can be typed', async () => {
   const user = await renderPage();
   await user.click(screen.getByRole('button', { name: 'Add Duck' }));
@@ -168,7 +197,8 @@ it('has no accessibility violations that axe can detect', async () => {
   expect(await audit()).toEqual([]);
 
   await user.click(screen.getByRole('button', { name: 'Add Duck' }));
-  await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Add Duck' }));
-  expect(await screen.findByText('Select a color', { selector: '.ant-form-item-explain-error' })).toBeInTheDocument();
+  await user.type(screen.getByLabelText('Price (USD)'), '-5');
+  await user.tab();
+  expect(await screen.findByText(/^Enter a price from/)).toBeInTheDocument();
   expect(await audit()).toEqual([]);
 });

@@ -11,6 +11,7 @@ import {
 import { useCreateDuck, useUpdateDuck } from './useDucks';
 
 const FORM_ID = 'duck-form';
+const REQUIRED_FIELDS = ['color', 'size', 'price', 'quantity'] as const;
 const toOptions = (values: readonly string[]) => values.map((value) => ({ value, label: value }));
 const format = (value: number) => value.toLocaleString('en-US');
 
@@ -43,6 +44,9 @@ export function DuckForm({ open, duck, onClose, onSaved }: Props) {
   const updateDuck = useUpdateDuck();
   const isEditing = duck !== undefined;
   const minQuantity = isEditing ? 0 : 1;
+  const [form] = Form.useForm<NewDuck>();
+  const values = Form.useWatch([], form);
+  const isComplete = REQUIRED_FIELDS.every((field) => values?.[field] != null);
   const error = createDuck.error ?? updateDuck.error;
 
   function handleFinish(values: NewDuck) {
@@ -81,7 +85,7 @@ export function DuckForm({ open, duck, onClose, onSaved }: Props) {
       open={open}
       title={isEditing ? 'Edit Duck' : 'Add Duck'}
       okText={isEditing ? 'Save Changes' : 'Add Duck'}
-      okButtonProps={{ htmlType: 'submit', form: FORM_ID }}
+      okButtonProps={{ htmlType: 'submit', form: FORM_ID, disabled: !isComplete }}
       confirmLoading={createDuck.isPending || updateDuck.isPending}
       onCancel={onClose}
       afterClose={() => {
@@ -92,19 +96,19 @@ export function DuckForm({ open, duck, onClose, onSaved }: Props) {
     >
       <Form<NewDuck>
         id={FORM_ID}
+        form={form}
         layout="vertical"
-        requiredMark={false}
         initialValues={duck}
         onFinish={handleFinish}
       >
-        <Form.Item name="color" label="Color" rules={[{ required: true, message: 'Select a color' }]}>
+        <Form.Item name="color" label="Color" required={!isEditing}>
           {isEditing ? (
             <Input readOnly variant="filled" />
           ) : (
             <Select autoFocus placeholder="Select a color" options={toOptions(COLORS)} />
           )}
         </Form.Item>
-        <Form.Item name="size" label="Size" rules={[{ required: true, message: 'Select a size' }]}>
+        <Form.Item name="size" label="Size" required={!isEditing}>
           {isEditing ? (
             <Input readOnly variant="filled" />
           ) : (
