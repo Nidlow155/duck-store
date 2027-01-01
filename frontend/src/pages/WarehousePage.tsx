@@ -1,5 +1,5 @@
 import { PlusOutlined } from '@ant-design/icons';
-import { Alert, App, Button, Card, Typography } from 'antd';
+import { Alert, App, Button, Card } from 'antd';
 import { useRef, useState } from 'react';
 import type { User } from '../api/auth';
 import type { Duck } from '../api/ducks';
@@ -9,6 +9,7 @@ import { useSession } from '../features/auth/useSession';
 import { DuckForm } from '../features/ducks/DuckForm';
 import { DuckTable } from '../features/ducks/DuckTable';
 import { useDeleteDuck, useDucks } from '../features/ducks/useDucks';
+import styles from './WarehousePage.module.css';
 
 type UserAction = (user: User) => void;
 
@@ -77,14 +78,9 @@ export function WarehousePage() {
 
       <Card
         title={
-          <Typography.Title
-            ref={headingRef}
-            level={2}
-            tabIndex={-1}
-            style={{ margin: 0, fontSize: 16 }}
-          >
+          <h2 ref={headingRef} tabIndex={-1} className={styles.cardTitle}>
             Duck Inventory
-          </Typography.Title>
+          </h2>
         }
       >
         {error && !ducks ? (

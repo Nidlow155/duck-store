@@ -1,0 +1,73 @@
+.layout {
+  min-height: 100vh;
+}
+
+.header {
+  height: auto;
+  line-height: normal;
+  border-bottom: 1px solid var(--ant-color-border-secondary);
+}
+
+.headerRow {
+  min-height: 48px;
+}
+
+.appName {
+  font-size: 20px;
+  font-weight: 600;
+}
+
+.sidebar {
+  padding-top: 16px;
+  border-right: 1px solid var(--ant-color-border-secondary);
+}
+
+.content {
+  padding: 24px;
+}
+
+/* Hidden until a keyboard user tabs to it. */
+.skipLink {
+  position: absolute;
+  top: 8px;
+  left: 8px;
+  z-index: 1;
+  padding: 8px 16px;
+  background: var(--surface);
+  transform: translateY(-200%);
+}
+
+.skipLink:focus {
+  transform: none;
+}
+
+.navLink {
+  display: flex;
+  gap: 12px;
+  margin: 4px 8px;
+  padding: 10px 16px;
+  border-radius: 6px;
+  color: inherit;
+}
+
+.navLink:hover {
+  background: var(--hover);
+}
+
+/* NavLink sets aria-current on the link to the current page. */
+.navLink[aria-current='page'] {
+  background: var(--selected);
+  color: var(--link);
+  font-weight: 600;
+}
+
+/* The sidebar shows only icons here, so keep the text for screen readers. */
+@media (max-width: 767.98px) {
+  .navLink span:last-child {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+}

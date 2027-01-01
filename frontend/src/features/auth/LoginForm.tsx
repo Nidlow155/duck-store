@@ -2,6 +2,7 @@ import { Alert, Form, Input, Modal } from 'antd';
 import { useState } from 'react';
 import type { Credentials, User } from '../../api/auth';
 import { useLogIn } from './useSession';
+import styles from './LoginForm.module.css';
 
 const FORM_ID = 'login-form';
 
@@ -54,7 +55,7 @@ export function LoginForm({ open, onClose, onLoggedIn }: Props) {
         {showDemoAccounts && (
           <Alert
             type="info"
-            style={{ marginBottom: 16 }}
+            className={styles.demoAccounts}
             title="Demo accounts"
             description="admin / admin-demo can do everything. staff / staff-demo cannot delete."
           />

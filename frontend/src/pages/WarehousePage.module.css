@@ -1,0 +1,5 @@
+/* The card already sets the size and weight of its title. */
+.cardTitle {
+  margin: 0;
+  font: inherit;
+}

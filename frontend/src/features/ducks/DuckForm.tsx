@@ -7,6 +7,7 @@ import {
   type Duck,
   type NewDuck,
 } from '../../api/ducks';
+import styles from './DuckForm.module.css';
 import {
   describeAddedDuck,
   formatNumber,
@@ -28,7 +29,7 @@ const numberInputProps = {
   maxLength: 12,
   controls: false,
   keyboard: false,
-  style: { width: '100%' },
+  className: styles.numberInput,
 };
 
 async function checkWholeCents(_rule: unknown, price: number) {
