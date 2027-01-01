@@ -1,1 +1,140 @@
-# Duck API
+# Duck Store
+
+An online shop for rubber ducks, in two modules:
+
+- **Warehouse**: list, add, edit and delete ducks (API and web page).
+- **Store**: place an order and get its packaging, price and itemized charges (API only).
+
+Built with TypeScript, React, Ant Design, Express, MySQL and Drizzle.
+
+## Getting started
+
+You need Node 22.12 or later and Docker.
+
+```sh
+npm install
+npm run db:up        # start MySQL and wait until it is ready
+npm run db:migrate   # create the tables and add the country rates
+npm run db:seed      # add the ducks from the mockup
+npm run dev          # start the API and the web app
+```
+
+Open http://localhost:5173. The API runs on http://localhost:3000.
+
+| Command | Purpose |
+|---|---|
+| `npm test` | All tests. The API tests need `npm run db:up` and use their own database. |
+| `npm run lint` | Lint |
+| `npm run build` | Type-check and build |
+| `npm run db:down` | Stop MySQL and keep its data |
+| `npm run db:reset` | Delete all local data and start again with the mockup ducks |
+
+MySQL uses port 3307 to avoid clashing with a local install. The defaults can be changed with the `PORT`, `MYSQL_PORT`, `DATABASE_URL` and `TEST_DATABASE_URL` environment variables. If you change `MYSQL_PORT`, set both database URLs to match.
+
+## API
+
+| Endpoint | Behavior |
+|---|---|
+| `GET /api/ducks` | Active ducks, highest quantity first |
+| `GET /api/ducks/:id` | One duck |
+| `POST /api/ducks` | `201` if created, `200` if added to an existing duck |
+| `PATCH /api/ducks/:id` | Changes price, quantity or both |
+| `DELETE /api/ducks/:id` | Marks the duck as deleted |
+| `POST /api/orders` | Places an order |
+
+Errors look like `{ "error": { "code", "message", "details" } }`.
+
+```sh
+curl -X POST http://localhost:3000/api/orders \
+  -H 'Content-Type: application/json' \
+  -d '{"color":"Red","size":"Large","quantity":200,"country":"USA","shippingMode":"Land"}'
+```
+
+```json
+{
+  "id": 1,
+  "color": "Red",
+  "size": "Large",
+  "quantity": 200,
+  "country": "USA",
+  "shippingMode": "Land",
+  "duckId": 1,
+  "unitPrice": 20,
+  "packageType": "wood",
+  "protections": ["polystyrene_balls"],
+  "subtotal": 4000,
+  "adjustments": [
+    { "type": "discount", "description": "Bulk order (over 100 units)", "amount": -800, "rate": -0.2 },
+    { "type": "charge", "description": "Wood package", "amount": 160, "rate": 0.05 },
+    { "type": "charge", "description": "Destination: USA", "amount": 604.8, "rate": 0.18 },
+    { "type": "charge", "description": "Land shipping ($10 per unit)", "amount": 2000 }
+  ],
+  "total": 5964.8
+}
+```
+
+## Architecture
+
+```
+backend/src/
+  modules/warehouse/   ducks
+  modules/store/       orders, with packaging/ and pricing/
+  shared/              validation and error handling
+  db/                  schema, migrations and seed data
+frontend/src/
+  pages/  features/ducks/  components/  api/
+```
+
+Each backend module has three layers: **routes** handle HTTP, **services** hold the business rules, and **repositories** hold the queries.
+
+### Design patterns
+
+- **Factory** ([package-factory.ts](backend/src/modules/store/packaging/package-factory.ts)): builds a package from the duck size and shipping mode.
+- **Strategy** ([protection-strategy.ts](backend/src/modules/store/packaging/protection-strategy.ts)): each shipping mode has its own way of choosing protection.
+- **Chain of rules** ([calculate-price.ts](backend/src/modules/store/pricing/calculate-price.ts)): each pricing rule receives the running total and returns the lines it adds. Those lines are the itemized details in the response. A new charge is a new rule in the list.
+
+## Architectural decisions
+
+### Stack
+
+- **Express with a small layered structure.** The API has six endpoints, so a larger framework would add more concepts than it saves. Dependencies are passed in by hand in [app.ts](backend/src/app.ts). The cost is that structure and validation are our responsibility.
+- **MySQL.** The specification asks for integer IDs, and orders need exact prices and a transaction across two tables. A relational database provides all of these directly.
+- **Drizzle.** It gives typed queries and migrations while staying close to SQL. The two most important queries, "insert or add quantity" and the locking read, can be written without leaving it.
+- **Ant Design.** The page is a table, a form and a confirmation, which the library already provides with accessibility and validation. The cost is a larger download: about 350 KB compressed, compared with 95 KB for handwritten components.
+- **TanStack Query.** It handles loading and error states, and reloads the list after each change, so the table always shows the server's data and order.
+
+### Data
+
+- **The database prevents duplicate ducks.** Checking for a match and then inserting would let two simultaneous requests both insert. Instead, a unique index covers color, size, price and `active_key`, and adding stock is a single statement. `active_key` is a generated column that is `1` for active ducks and `NULL` for deleted ones. MySQL allows repeated `NULL`s in a unique index, so deleted ducks never block new ones.
+- **Orders lock the duck they sell.** Checking stock, reducing it and saving the order happen in one transaction that holds a lock on the duck. Simultaneous orders cannot oversell, and a failure changes nothing.
+- **Orders keep a copy of their details.** The price, packaging and breakdown are saved with the order, so later changes to a duck or a rate do not rewrite history.
+- **The edit form sends only changed fields.** Otherwise, saving a new price would also send back an old quantity and undo any sales made in the meantime.
+
+### Pricing and packaging
+
+- **Country rates are in a table; the other rates are in code.** Country rates are a list that grows and changes independently of the logic, so they should not need a release. Package and shipping charges have different shapes, such as percentages, flat fees, and per-unit fees with a threshold. They are clearer as code than as configuration.
+- **A migration adds the country rates, not the seed script.** The seed is optional sample data. If the rates were part of it, skipping it would silently charge every country the 15% default.
+- **Pricing rules do not use the database.** The order service looks up the country rate and passes it in, so every rule can be tested as a plain function.
+- **Money is calculated with `decimal.js`.** JavaScript numbers cannot represent most cent values exactly. Each line is rounded to cents, so the lines always add up to the total.
+
+### Testing
+
+- **API tests use a real MySQL database.** The riskiest behavior is the unique index, the locks and the transactions, which a mock would not exercise. The cost is that the tests need Docker.
+
+### Left out on purpose
+
+Authentication, pagination and endpoints for managing country rates are not in the specification. A production version would need them.
+
+## Assumptions
+
+Where the specification left room for interpretation:
+
+- **Percentages** apply to the running total, in the order the specification lists them.
+- **Choosing a duck:** orders do not include a price, but the same color and size can exist at several prices. The order uses the cheapest duck with enough stock for the whole order, and is rejected if there is none.
+- **Orders** are saved and reduce stock.
+- **Sorting** is by highest quantity first, as in the mockup.
+- **Deleted ducks** are never restored. Adding a matching duck creates a new record.
+- **Editing a price** to match another duck of the same color and size is rejected, rather than merging the two.
+- **Price** is stored as `DECIMAL`, not `Double`, because matching ducks by price needs exact values.
+- **Countries** can be a name or a two-letter code, in any letter case. Any country without its own rate, including a misspelled one, pays the 15% default.
+- **Duck endpoints** are listed under both modules in the specification, and are implemented once.
