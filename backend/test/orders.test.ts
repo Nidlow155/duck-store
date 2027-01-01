@@ -1,5 +1,5 @@
 import request from 'supertest';
-import { afterAll, beforeEach, expect, it } from 'vitest';
+import { afterAll, beforeEach, describe, expect, it } from 'vitest';
 import { ducks, orders } from '../src/db/schema.js';
 import { createTestApp } from './app.js';
 import { clear, createTestDatabase } from './database.js';
@@ -112,4 +112,47 @@ it.each([
   const res = await order(overrides);
   expect(res.status).toBe(400);
   expect(res.body.error.details).toMatchObject([{ field }]);
+});
+
+describe('with an Idempotency-Key', () => {
+  const orderWithKey = (key: string, overrides = {}) => order(overrides).set('Idempotency-Key', key);
+
+  it('returns the original order when a request is repeated', async () => {
+    const id = await addDuck(20, 500);
+
+    const first = await orderWithKey('key-1');
+    const retry = await orderWithKey('key-1');
+    expect(first.status).toBe(201);
+    expect(retry.status).toBe(200);
+    expect(retry.body).toEqual(first.body);
+
+    expect(await stock()).toEqual({ [id]: 300 });
+    expect((await orderWithKey('key-2')).status).toBe(201);
+  });
+
+  // With 200 in stock, the first request sells everything, so the others see no stock left.
+  it.each([500, 200])('creates one order from simultaneous requests with %d in stock', async (quantity) => {
+    const id = await addDuck(20, quantity);
+
+    const responses = await Promise.all(Array.from({ length: 6 }, () => orderWithKey('key-1')));
+    expect(responses.map((res) => res.status).sort()).toEqual([200, 200, 200, 200, 200, 201]);
+    expect(new Set(responses.map((res) => res.body.id)).size).toBe(1);
+
+    expect(await stock()).toEqual({ [id]: quantity - 200 });
+    expect(await db.$count(orders)).toBe(1);
+  });
+
+  it('refuses to reuse a key for a different order', async () => {
+    await addDuck(20, 500);
+    await orderWithKey('key-1');
+    const res = await orderWithKey('key-1', { quantity: 1 });
+    expect(res.status).toBe(409);
+    expect(res.body.error.code).toBe('IDEMPOTENCY_KEY_REUSED');
+  });
+
+  it('does not use up the key when the order fails', async () => {
+    expect((await orderWithKey('key-1')).status).toBe(404);
+    await addDuck(20, 500);
+    expect((await orderWithKey('key-1')).status).toBe(201);
+  });
 });

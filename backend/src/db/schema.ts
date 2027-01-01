@@ -54,6 +54,8 @@ export const orders = mysqlTable(
     subtotal: decimal({ precision: 15, scale: 2, mode: 'number' }).notNull(),
     adjustments: json().$type<Adjustment[]>().notNull(),
     total: decimal({ precision: 15, scale: 2, mode: 'number' }).notNull(),
+    /** Chosen by the client, so that retrying a request cannot order twice. */
+    idempotencyKey: varchar('idempotency_key', { length: 100 }).unique(),
     createdAt: timestamp('created_at').notNull().defaultNow(),
   },
   (table) => [index('orders_duck_id_idx').on(table.duckId)],
@@ -75,5 +77,6 @@ export const users = mysqlTable('users', {
 
 export type User = typeof users.$inferSelect;
 export type Duck = Omit<typeof ducks.$inferSelect, 'activeKey'>;
-export type Order = typeof orders.$inferSelect;
+/** An order as the API returns it. */
+export type Order = Omit<typeof orders.$inferSelect, 'idempotencyKey' | 'createdAt'>;
 export type NewOrder = typeof orders.$inferInsert;

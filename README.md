@@ -98,6 +98,10 @@ curl -X POST http://localhost:3000/api/orders \
 }
 ```
 
+### Retrying an order safely
+
+Send an `Idempotency-Key` header with a unique value, such as a UUID, for each new order. Repeating the request with the same key returns the original order with `200` instead of ordering again. Using a key for a different order gets `409`.
+
 ## Architecture
 
 ```
@@ -133,6 +137,7 @@ Each backend module has three layers: **routes** handle HTTP, **services** hold 
 
 - **The database prevents duplicate ducks.** Checking for a match and then inserting would let two simultaneous requests both insert. Instead, a unique index covers color, size, price and `active_key`, and adding stock is a single statement. `active_key` is a generated column that is `1` for active ducks and `NULL` for deleted ones. MySQL allows repeated `NULL`s in a unique index, so deleted ducks never block new ones.
 - **Orders lock the duck they sell.** Checking stock, reducing it and saving the order happen in one transaction that holds a lock on the duck. Simultaneous orders cannot oversell, and a failure changes nothing.
+- **Retried orders are not placed twice.** A double click or a dropped connection can send the same order again. With an `Idempotency-Key` header, a unique index guarantees one order per key, even for simultaneous requests. The header is optional, so orders work exactly as specified without it. Keys do not expire, which a busy production system would change.
 - **Orders keep a copy of their details.** The price, packaging and breakdown are saved with the order, so later changes to a duck or a rate do not rewrite history.
 - **The edit form sends only changed fields.** Otherwise, saving a new price would also send back an old quantity and undo any sales made in the meantime.
 

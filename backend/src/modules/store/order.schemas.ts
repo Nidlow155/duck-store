@@ -9,4 +9,7 @@ export const createOrderSchema = z.strictObject({
   shippingMode: z.enum(SHIPPING_MODES),
 });
 
+/** The optional Idempotency-Key header. */
+export const idempotencyKeySchema = z.string().trim().min(1).max(100).optional();
+
 export type CreateOrder = z.infer<typeof createOrderSchema>;
