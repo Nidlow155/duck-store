@@ -1,0 +1,71 @@
+import { sql } from 'drizzle-orm';
+import {
+  boolean,
+  char,
+  decimal,
+  index,
+  int,
+  json,
+  mysqlEnum,
+  mysqlTable,
+  timestamp,
+  tinyint,
+  uniqueIndex,
+  varchar,
+} from 'drizzle-orm/mysql-core';
+import { COLORS, PACKAGE_TYPES, SHIPPING_MODES, SIZES, type Protection } from '../shared/enums.js';
+import type { Adjustment } from '../modules/store/pricing/pricing-rule.js';
+
+export const ducks = mysqlTable(
+  'ducks',
+  {
+    id: int().autoincrement().primaryKey(),
+    color: mysqlEnum(COLORS).notNull(),
+    size: mysqlEnum(SIZES).notNull(),
+    price: decimal({ precision: 10, scale: 2, mode: 'number' }).notNull(),
+    quantity: int().notNull(),
+    deleted: boolean().notNull().default(false),
+    // NULLs never collide in a unique index, so deleted ducks do not block new ones.
+    activeKey: tinyint('active_key').generatedAlwaysAs(sql`(if(deleted, null, 1))`, {
+      mode: 'stored',
+    }),
+  },
+  (table) => [
+    uniqueIndex('ducks_active_unique').on(table.color, table.size, table.price, table.activeKey),
+  ],
+);
+
+/** Duck details are copied so that later edits do not change past orders. */
+export const orders = mysqlTable(
+  'orders',
+  {
+    id: int().autoincrement().primaryKey(),
+    duckId: int('duck_id')
+      .notNull()
+      .references(() => ducks.id),
+    color: mysqlEnum(COLORS).notNull(),
+    size: mysqlEnum(SIZES).notNull(),
+    unitPrice: decimal('unit_price', { precision: 10, scale: 2, mode: 'number' }).notNull(),
+    quantity: int().notNull(),
+    country: varchar({ length: 100 }).notNull(),
+    shippingMode: mysqlEnum('shipping_mode', SHIPPING_MODES).notNull(),
+    packageType: mysqlEnum('package_type', PACKAGE_TYPES).notNull(),
+    protections: json().$type<Protection[]>().notNull(),
+    subtotal: decimal({ precision: 15, scale: 2, mode: 'number' }).notNull(),
+    adjustments: json().$type<Adjustment[]>().notNull(),
+    total: decimal({ precision: 15, scale: 2, mode: 'number' }).notNull(),
+    createdAt: timestamp('created_at').notNull().defaultNow(),
+  },
+  (table) => [index('orders_duck_id_idx').on(table.duckId)],
+);
+
+/** Countries with their own charge. Any other country pays the default rate. */
+export const countryRates = mysqlTable('country_rates', {
+  countryCode: char('country_code', { length: 2 }).primaryKey(),
+  name: varchar({ length: 100 }).notNull().unique(),
+  rate: decimal({ precision: 5, scale: 4, mode: 'number' }).notNull(),
+});
+
+export type Duck = Omit<typeof ducks.$inferSelect, 'activeKey'>;
+export type Order = typeof orders.$inferSelect;
+export type NewOrder = typeof orders.$inferInsert;
