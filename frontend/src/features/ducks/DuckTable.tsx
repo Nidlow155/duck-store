@@ -1,6 +1,6 @@
 import { DeleteOutlined, EditOutlined } from '@ant-design/icons';
 import { Button, Space, Table, type TableColumnsType } from 'antd';
-import type { Duck } from '../../api/ducks';
+import { SIZES, type Duck } from '../../api/ducks';
 
 const currency = new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD' });
 const integer = new Intl.NumberFormat('en-US');
@@ -14,18 +14,26 @@ interface Props {
 
 export function DuckTable({ ducks, loading, onEdit, onDelete }: Props) {
   const columns: TableColumnsType<Duck> = [
-    { title: 'ID', dataIndex: 'id' },
-    { title: 'Color', dataIndex: 'color' },
-    { title: 'Size', dataIndex: 'size' },
+    { title: 'ID', dataIndex: 'id', sorter: (a, b) => a.id - b.id },
+    { title: 'Color', dataIndex: 'color', sorter: (a, b) => a.color.localeCompare(b.color) },
+    {
+      title: 'Size',
+      dataIndex: 'size',
+      // SIZES runs from largest to smallest, so this sorts by actual size, not by name.
+      sorter: (a, b) => SIZES.indexOf(b.size) - SIZES.indexOf(a.size),
+    },
     {
       title: 'Price (USD)',
       dataIndex: 'price',
+      sorter: (a, b) => a.price - b.price,
       align: 'right',
       render: (price: number) => currency.format(price),
     },
     {
       title: 'Quantity',
       dataIndex: 'quantity',
+      sorter: (a, b) => a.quantity - b.quantity,
+      defaultSortOrder: 'descend',
       align: 'right',
       render: (quantity: number) => integer.format(quantity),
     },
@@ -67,6 +75,8 @@ export function DuckTable({ ducks, loading, onEdit, onDelete }: Props) {
       dataSource={ducks}
       loading={loading}
       pagination={false}
+      // Ends with ascending again, so clicking never turns sorting off.
+      sortDirections={['ascend', 'descend', 'ascend']}
       scroll={{ x: 'max-content' }}
     />
   );

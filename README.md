@@ -142,6 +142,7 @@ Each backend module has three layers: **routes** handle HTTP, **services** hold 
 
 - **Logic is separate from components.** Requests are in `api/`, loading and saving are in [useDucks.ts](frontend/src/features/ducks/useDucks.ts), and the form's own logic is in [duck-form.utils.ts](frontend/src/features/ducks/duck-form.utils.ts). Those are plain functions, so they are tested without rendering anything.
 - **There is no reducer or context of our own.** TanStack Query already stores and shares the server's data, and copying it elsewhere would create two versions to keep in sync. Ant Design manages the form fields. What remains is two `useState` values: which form is open, and dark mode. We would add a reducer if several values had to change together, as in a multi-step checkout, and a context if distant components shared state, such as a shopping cart.
+- **The table sorts in the browser.** The page already has every duck, so sorting by another column needs no request. Sizes sort from smallest to largest rather than alphabetically. With pagination, sorting would have to move to the API.
 - **Dark mode uses Ant Design's theme.** The app starts in light mode, like the mockup, and remembers a change in the browser's local storage. The choice lives in [App.tsx](frontend/src/App.tsx) and is passed down one level, so it does not need a context either.
 - **Nothing is memoized.** The table is small, and typing in the form does not render it again because the form keeps its own state. Memoizing would add code without a visible gain. For a list of hundreds of ducks, we would add pagination first, then measure before using `React.memo` and `useCallback`.
 
@@ -215,7 +216,7 @@ Where the specification left room for interpretation:
 - **Percentages** apply to the running total, in the order the specification lists them.
 - **Choosing a duck:** orders do not include a price, but the same color and size can exist at several prices. The order uses the cheapest duck with enough stock for the whole order, and is rejected if there is none.
 - **Orders** are saved and reduce stock.
-- **Sorting** is by highest quantity first, as in the mockup.
+- **Sorting** starts with the highest quantity first, as in the mockup. Clicking a column heading changes it.
 - **Deleted ducks** are never restored. Adding a matching duck creates a new record.
 - **Editing a price** to match another duck of the same color and size is rejected, rather than merging the two.
 - **Price** is stored as `DECIMAL`, not `Double`, because matching ducks by price needs exact values.
