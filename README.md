@@ -187,7 +187,17 @@ We removed it from `master` after trying the app as a reviewer would. The specif
 
 Until it is added, **do not put this app on a public network**: anyone who can reach it can change the inventory.
 
-To try that branch, switch to it and run `npm install` and `npm run db:reset`. The reset deletes local data, and is needed because the two versions have different tables. Run both again after switching back.
+To try that branch, stop the running server first. Your data is kept:
+
+```sh
+git switch with-auth
+npm install
+npm run db:migrate   # add the users table
+npm run db:seed      # add the demo accounts
+npm run dev
+```
+
+To go back, stop the server, then run `git switch master`, `npm install` and `npm run dev`.
 
 ### Other improvements
 
