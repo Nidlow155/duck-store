@@ -18,13 +18,9 @@ services:
       timeout: 3s
       retries: 40
 
-  # The whole app, for trying it out. It runs in development mode so that it can use demo
-  # accounts and plain HTTP. "npm run db:up" starts only MySQL.
+  # The whole app, for trying it out. "npm run db:up" starts only MySQL.
   app:
-    build:
-      context: .
-      args:
-        VITE_SHOW_DEMO_ACCOUNTS: "true"
+    build: .
     command: sh -c "node backend/dist/db/migrate.js && node backend/dist/db/seed.js && exec node backend/dist/server.js"
     init: true
     environment:

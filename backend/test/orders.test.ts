@@ -1,11 +1,11 @@
 import request from 'supertest';
 import { afterAll, beforeEach, describe, expect, it } from 'vitest';
 import { ducks, orders } from '../src/db/schema.js';
-import { createTestApp } from './app.js';
+import { createApp } from '../src/app.js';
 import { clear, createTestDatabase } from './database.js';
 
 const { db, close } = createTestDatabase();
-const api = request(createTestApp(db));
+const api = request(createApp(db));
 
 const order = (overrides = {}) =>
   api.post('/api/orders').send({

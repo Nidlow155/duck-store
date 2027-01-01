@@ -1,8 +1,7 @@
 import { z } from 'zod';
-import { loginSchema } from '../modules/auth/auth.schemas.js';
 import { createOrderSchema, type CreateOrder } from '../modules/store/order.schemas.js';
 import { createDuckSchema, updateDuckSchema } from '../modules/warehouse/duck.schemas.js';
-import { COLORS, PACKAGE_TYPES, PROTECTIONS, ROLES, SHIPPING_MODES, SIZES } from '../shared/enums.js';
+import { COLORS, PACKAGE_TYPES, PROTECTIONS, SHIPPING_MODES, SIZES } from '../shared/enums.js';
 
 /** Requests are documented from the schemas that validate them, so the two cannot disagree. */
 function toJsonSchema(schema: z.ZodType) {
@@ -42,8 +41,6 @@ const order = z.object({
   total: z.number(),
 });
 
-const user = z.object({ id: z.int(), username: z.string(), role: z.enum(ROLES) });
-
 const error = z.object({
   error: z.object({
     code: z.string(),
@@ -79,9 +76,7 @@ const failed = (description: string) => ok(description, ref('Error'));
 const body = (name: string, extra = {}) => ({ required: true, content: json(ref(name), extra) });
 
 const invalid = { 400: failed('The request is invalid') };
-const staffOnly = { 401: failed('Not logged in'), 403: failed('The role does not allow this') };
 const missing = { 404: failed('No such duck') };
-const security = [{ cookie: [] }, { bearer: [] }];
 
 const duckId = {
   name: 'id',
@@ -96,11 +91,10 @@ export const openApiDocument = {
   info: {
     title: 'Duck Store API',
     version: '1.0.0',
-    description:
-      'Anyone can view ducks and place orders. To change ducks, run **Log in** first: the browser then sends your session with every request.',
+    description: 'Every endpoint can be tried from this page. The order examples can be sent as they are.',
   },
   servers: [{ url: '/api' }],
-  tags: [{ name: 'Store' }, { name: 'Warehouse' }, { name: 'Login' }],
+  tags: [{ name: 'Store' }, { name: 'Warehouse' }],
   paths: {
     '/orders': {
       post: {
@@ -112,7 +106,8 @@ export const openApiDocument = {
           {
             name: 'Idempotency-Key',
             in: 'header',
-            description: 'A unique value per order. Repeating it returns the original order.',
+            description:
+              'Optional: leave empty for a normal order. Repeating a value returns the original order.',
             schema: { type: 'string', maxLength: 100 },
           },
         ],
@@ -135,7 +130,6 @@ export const openApiDocument = {
       post: {
         tags: ['Warehouse'],
         summary: 'Add a duck, or add to the quantity of a matching one',
-        security,
         requestBody: body('NewDuck', {
           example: { color: 'Red', size: 'Large', price: 20, quantity: 50 },
         }),
@@ -143,7 +137,6 @@ export const openApiDocument = {
           201: ok('A new duck was created', ref('Duck')),
           200: ok('The quantity was added to an existing duck', ref('Duck')),
           ...invalid,
-          ...staffOnly,
         },
       },
     },
@@ -157,84 +150,32 @@ export const openApiDocument = {
       patch: {
         tags: ['Warehouse'],
         summary: 'Change the price, the quantity or both',
-        security,
         requestBody: body('DuckChanges', { example: { quantity: 1900 } }),
         responses: {
           200: ok('The updated duck', ref('Duck')),
           ...invalid,
-          ...staffOnly,
           ...missing,
           409: failed('Another duck already has this color, size and price'),
         },
       },
       delete: {
         tags: ['Warehouse'],
-        summary: 'Delete a duck (admins only)',
-        security,
+        summary: 'Delete a duck',
         responses: {
           204: { description: 'The duck was marked as deleted' },
           ...invalid,
-          ...staffOnly,
           ...missing,
-        },
-      },
-    },
-    '/auth/login': {
-      post: {
-        tags: ['Login'],
-        summary: 'Log in',
-        requestBody: body('Credentials', {
-          examples: {
-            admin: { value: { username: 'admin', password: 'admin-demo' } },
-            staff: { value: { username: 'staff', password: 'staff-demo' } },
-          },
-        }),
-        responses: {
-          200: ok('Logged in', {
-            type: 'object',
-            required: ['user', 'token'],
-            properties: { user: ref('User'), token: { type: 'string' } },
-          }),
-          ...invalid,
-          401: failed('The username or password is incorrect'),
-          429: failed('Too many failed logins'),
-        },
-      },
-    },
-    '/auth/logout': {
-      post: {
-        tags: ['Login'],
-        summary: 'Log out',
-        responses: { 204: { description: 'The session cookie was cleared' } },
-      },
-    },
-    '/auth/session': {
-      get: {
-        tags: ['Login'],
-        summary: 'Get the logged-in user',
-        responses: {
-          200: ok('The user, or null when logged out', {
-            type: 'object',
-            required: ['user'],
-            properties: { user: { anyOf: [ref('User'), { type: 'null' }] } },
-          }),
         },
       },
     },
   },
   components: {
-    securitySchemes: {
-      cookie: { type: 'apiKey', in: 'cookie', name: 'session' },
-      bearer: { type: 'http', scheme: 'bearer', bearerFormat: 'JWT' },
-    },
     schemas: {
       NewOrder: toJsonSchema(createOrderSchema),
       Order: toJsonSchema(order),
       NewDuck: toJsonSchema(createDuckSchema),
       DuckChanges: toJsonSchema(updateDuckSchema),
       Duck: toJsonSchema(duck),
-      Credentials: toJsonSchema(loginSchema),
-      User: toJsonSchema(user),
       Error: toJsonSchema(error),
     },
   },

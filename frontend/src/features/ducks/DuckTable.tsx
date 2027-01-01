@@ -9,8 +9,7 @@ interface Props {
   ducks?: Duck[];
   loading: boolean;
   onEdit: (duck: Duck) => void;
-  /** Leave out when the user may not delete. */
-  onDelete?: (duck: Duck) => void;
+  onDelete: (duck: Duck) => void;
 }
 
 export function DuckTable({ ducks, loading, onEdit, onDelete }: Props) {
@@ -45,18 +44,16 @@ export function DuckTable({ ducks, loading, onEdit, onDelete }: Props) {
           >
             Edit
           </Button>
-          {onDelete && (
-            <Button
-              type="link"
-              size="small"
-              danger
-              icon={<DeleteOutlined aria-hidden />}
-              aria-label={`Delete duck ${duck.id}`}
-              onClick={() => onDelete(duck)}
-            >
-              Delete
-            </Button>
-          )}
+          <Button
+            type="link"
+            size="small"
+            danger
+            icon={<DeleteOutlined aria-hidden />}
+            aria-label={`Delete duck ${duck.id}`}
+            onClick={() => onDelete(duck)}
+          >
+            Delete
+          </Button>
         </Space>
       ),
     },

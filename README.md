@@ -29,20 +29,11 @@ You need Node 22.12 or later and Docker.
 npm install
 npm run db:up        # start MySQL and wait until it is ready
 npm run db:migrate   # create the tables and add the country rates
-npm run db:seed      # add the ducks from the mockup and two demo accounts
+npm run db:seed      # add the ducks from the mockup
 npm run dev          # start the API and the web app
 ```
 
 Open http://localhost:5173. The API runs on http://localhost:3000. Both ways of running the app share one database.
-
-### Accounts
-
-Anyone can view ducks and place orders. Changing ducks needs a login:
-
-| Username | Password | Can do |
-|---|---|---|
-| `admin` | `admin-demo` | Add, edit and delete ducks |
-| `staff` | `staff-demo` | Add and edit ducks |
 
 ### Commands and settings
 
@@ -54,40 +45,24 @@ Anyone can view ducks and place orders. Changing ducks needs a login:
 | `npm run db:down` | Stop MySQL and keep its data |
 | `npm run db:reset` | Delete all local data and start again with the seed data |
 
-MySQL uses port 3307 to avoid clashing with a local install. The defaults can be changed with the `PORT`, `APP_PORT`, `MYSQL_PORT`, `DATABASE_URL` and `TEST_DATABASE_URL` environment variables. If you change `MYSQL_PORT`, set both database URLs to match. Set `JWT_SECRET` to keep people logged in when the API restarts. It is required when `NODE_ENV` is `production`.
+MySQL uses port 3307 to avoid clashing with a local install. The defaults can be changed with the `PORT`, `APP_PORT`, `MYSQL_PORT`, `DATABASE_URL` and `TEST_DATABASE_URL` environment variables. If you change `MYSQL_PORT`, set both database URLs to match.
 
 ## API
 
 **Try it in the browser at http://localhost:3000/api/docs.** (With Docker alone, use port 8080.) The page lists every endpoint and has ready-made orders to send.
 
-| Endpoint | Who | Behavior |
-|---|---|---|
-| `GET /api/ducks` | Anyone | Active ducks, highest quantity first |
-| `GET /api/ducks/:id` | Anyone | One duck |
-| `POST /api/ducks` | Staff, admin | `201` if created, `200` if added to an existing duck |
-| `PATCH /api/ducks/:id` | Staff, admin | Changes price, quantity or both |
-| `DELETE /api/ducks/:id` | Admin | Marks the duck as deleted |
-| `POST /api/orders` | Anyone | Places an order |
-| `POST /api/auth/login` | Anyone | Returns a token and sets the session cookie |
-| `POST /api/auth/logout` | Anyone | Clears the session cookie |
-| `GET /api/auth/session` | Anyone | The logged-in user, or `null` |
+| Endpoint | Behavior |
+| --- | --- |
+| `GET /api/ducks` | Active ducks, highest quantity first |
+| `GET /api/ducks/:id` | One duck |
+| `POST /api/ducks` | `201` if created, `200` if added to an existing duck |
+| `PATCH /api/ducks/:id` | Changes price, quantity or both |
+| `DELETE /api/ducks/:id` | Marks the duck as deleted |
+| `POST /api/orders` | Places an order |
 
-Errors look like `{ "error": { "code", "message", "details" } }`. A request without a valid login gets `401`, and one the role does not allow gets `403`.
+Errors look like `{ "error": { "code", "message", "details" } }`.
 
-To change ducks from the command line, log in and send the token from the response:
-
-```sh
-curl -X POST http://localhost:3000/api/auth/login \
-  -H 'Content-Type: application/json' \
-  -d '{"username":"admin","password":"admin-demo"}'
-
-curl -X PATCH http://localhost:3000/api/ducks/1 \
-  -H 'Authorization: Bearer <token>' \
-  -H 'Content-Type: application/json' \
-  -d '{"quantity":1900}'
-```
-
-To place an order, no login is needed:
+To place an order from the command line:
 
 ```sh
 curl -X POST http://localhost:3000/api/orders \
@@ -120,7 +95,7 @@ curl -X POST http://localhost:3000/api/orders \
 
 ### Retrying an order safely
 
-Send an `Idempotency-Key` header with a unique value, such as a UUID, for each new order. Repeating the request with the same key returns the original order with `200` instead of ordering again. Using a key for a different order gets `409`.
+This is optional: orders work without it. Send an `Idempotency-Key` header with a unique value, such as a UUID, for each new order. Repeating the request with the same key returns the original order with `200` instead of ordering again. Using a key for a different order gets `409`.
 
 ## Architecture
 
@@ -128,12 +103,11 @@ Send an `Idempotency-Key` header with a unique value, such as a UUID, for each n
 backend/src/
   modules/warehouse/   ducks
   modules/store/       orders, with packaging/ and pricing/
-  modules/auth/        login, tokens and roles
   docs/                interactive API documentation
   shared/              validation and error handling
   db/                  schema, migrations and seed data
 frontend/src/
-  pages/  features/ducks/  features/auth/  components/  api/
+  pages/  features/ducks/  components/  api/
 ```
 
 Each backend module has three layers: **routes** handle HTTP, **services** hold the business rules, and **repositories** hold the queries.
@@ -158,7 +132,7 @@ Each backend module has three layers: **routes** handle HTTP, **services** hold 
 
 - **The database prevents duplicate ducks.** Checking for a match and then inserting would let two simultaneous requests both insert. Instead, a unique index covers color, size, price and `active_key`, and adding stock is a single statement. `active_key` is a generated column that is `1` for active ducks and `NULL` for deleted ones. MySQL allows repeated `NULL`s in a unique index, so deleted ducks never block new ones.
 - **Orders lock the duck they sell.** Checking stock, reducing it and saving the order happen in one transaction that holds a lock on the duck. Simultaneous orders cannot oversell, and a failure changes nothing.
-- **Retried orders are not placed twice.** A double click or a dropped connection can send the same order again. With an `Idempotency-Key` header, a unique index guarantees one order per key, even for simultaneous requests. The header is optional, so orders work exactly as specified without it. Keys do not expire, which a busy production system would change.
+- **Retried orders are not placed twice.** A double click or a dropped connection can send the same order again. With an `Idempotency-Key` header, a unique index guarantees one order per key, even for simultaneous requests. The header is optional, so orders work exactly as specified without it.
 - **Orders keep a copy of their details.** The price, packaging and breakdown are saved with the order, so later changes to a duck or a rate do not rewrite history.
 - **The edit form sends only changed fields.** Otherwise, saving a new price would also send back an old quantity and undo any sales made in the meantime.
 
@@ -168,15 +142,6 @@ Each backend module has three layers: **routes** handle HTTP, **services** hold 
 - **A migration adds the country rates, not the seed script.** The seed is optional sample data. If the rates were part of it, skipping it would silently charge every country the 15% default.
 - **Pricing rules do not use the database.** The order service looks up the country rate and passes it in, so every rule can be tested as a plain function.
 - **Money is calculated with `decimal.js`.** JavaScript numbers cannot represent most cent values exactly. Each line is rounded to cents, so the lines always add up to the total.
-
-### Authentication and authorization
-
-These go beyond the specification, so they leave its public behavior alone: viewing ducks and placing orders work without a login.
-
-- **JSON Web Tokens.** The API can check a token without a database query or a session store. The cost is that a token cannot be revoked, and a role change does not apply until the next login. Tokens last one hour to limit this.
-- **The browser keeps its token in an `httpOnly` cookie.** Unlike `localStorage`, page scripts cannot read it, so an injected script cannot steal it. `SameSite=Strict` stops other sites from using it. Other API clients can send the same token in an `Authorization` header.
-- **The API enforces roles.** The page hides Delete from staff for convenience, but the check that matters is in [auth.middleware.ts](backend/src/modules/auth/auth.middleware.ts).
-- **Logins resist guessing.** Passwords are hashed with scrypt, failed logins are limited by IP address, and the response does not reveal whether a username exists.
 
 ### Accessibility
 
@@ -201,12 +166,28 @@ A component test runs [axe](https://github.com/dequelabs/axe-core) on the list a
 
 ### Running and checking
 
-- **One command runs everything.** `docker compose up` builds one image in which Express also serves the web page, so there is no second server or cross-origin setup. It is a demo setup: a real deployment would set `NODE_ENV=production` and `JWT_SECRET`, use HTTPS, and not seed demo accounts.
+- **One command runs everything.** `docker compose up` builds one image in which Express also serves the web page, so there is no second server or cross-origin setup. It is a demo setup: a real deployment would need a login, HTTPS and its own database passwords.
 - **Every push is checked on GitHub.** One job runs the linter, build and tests. Another starts the Docker version from nothing and places an order, so the quick start above is tested too.
 
-### Left out on purpose
+## Future work
 
-Pagination, user registration, token revocation and endpoints for managing users and country rates are not included. A production version would need them.
+### Authentication and roles
+
+A real store would not let anyone change its inventory, so this would come first. It is already built and tested on the [`with-auth`](https://github.com/Nidlow155/duck-api/tree/with-auth) branch, with tokens (JWT) in an `httpOnly` cookie, hashed passwords, limits on failed logins, and two roles: staff can add and edit ducks, and only admins can delete them.
+
+We removed it from `master` after trying the app as a reviewer would. The specification does not ask for a login, yet adding, editing and deleting ducks all stopped to ask for one, and direct API calls to those endpoints failed with `401`. Following the specification mattered more than the extra feature.
+
+Until it is added, **do not put this app on a public network**: anyone who can reach it can change the inventory.
+
+To try that branch, switch to it and run `npm install` and `npm run db:reset`. The reset deletes local data, and is needed because the two versions have different tables. Run both again after switching back.
+
+### Other improvements
+
+- **Country rate management:** endpoints or a page for changing rates, which now takes a database change.
+- **Pagination and filtering** for the duck list, once there are too many ducks for one page.
+- **Order history:** orders are saved, but there is no endpoint for reading them.
+- **Expiring idempotency keys,** so that old keys do not build up.
+- **Screen reader testing,** to confirm what the automated and keyboard checks suggest.
 
 ## Assumptions
 

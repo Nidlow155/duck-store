@@ -4,7 +4,6 @@ import userEvent from '@testing-library/user-event';
 import { App, ConfigProvider } from 'antd';
 import axe from 'axe-core';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
-import { authApi, type User } from '../api/auth';
 import { duckApi, type Duck } from '../api/ducks';
 import { WarehousePage } from './WarehousePage';
 
@@ -13,11 +12,7 @@ const ducks: Duck[] = [
   { id: 1, color: 'Red', size: 'Large', price: 20, quantity: 1800 },
 ];
 
-const admin: User = { id: 1, username: 'admin', role: 'admin' };
-const staff: User = { id: 2, username: 'staff', role: 'staff' };
-
 beforeEach(() => {
-  vi.spyOn(authApi, 'session').mockResolvedValue(admin);
   vi.spyOn(duckApi, 'list').mockResolvedValue(ducks);
   vi.spyOn(duckApi, 'create').mockResolvedValue(ducks[0]!);
   vi.spyOn(duckApi, 'update').mockResolvedValue(ducks[1]!);
@@ -38,7 +33,6 @@ async function renderPage() {
     </QueryClientProvider>,
   );
   await screen.findByText('Yellow');
-  await waitFor(() => expect(client.getQueryData(['session'])).toBeDefined());
   return userEvent.setup();
 }
 
@@ -106,27 +100,6 @@ it('deletes a duck only after confirmation', async () => {
   await user.click(screen.getByRole('button', { name: 'Delete duck 1' }));
   await user.click(await screen.findByRole('button', { name: 'Delete' }));
   await waitFor(() => expect(vi.mocked(duckApi.remove).mock.calls[0]![0]).toBe(1));
-});
-
-it('asks a logged-out user to log in, then continues', async () => {
-  vi.mocked(authApi.session).mockResolvedValue(null);
-  vi.spyOn(authApi, 'logIn').mockResolvedValue(staff);
-  const user = await renderPage();
-
-  await user.click(screen.getByRole('button', { name: 'Edit duck 1' }));
-  const login = within(screen.getByRole('dialog', { name: 'Log In' }));
-  await user.type(login.getByLabelText('Username'), 'staff');
-  await user.type(login.getByLabelText('Password'), 'secret');
-  await user.click(login.getByRole('button', { name: 'Log In' }));
-
-  expect(await screen.findByRole('dialog', { name: 'Edit Duck' })).toBeInTheDocument();
-});
-
-it('does not offer Delete to staff', async () => {
-  vi.mocked(authApi.session).mockResolvedValue(staff);
-  await renderPage();
-  expect(screen.getByRole('button', { name: 'Edit duck 1' })).toBeInTheDocument();
-  expect(screen.queryByRole('button', { name: /Delete/ })).not.toBeInTheDocument();
 });
 
 it('returns focus to the button that opened the form', async () => {

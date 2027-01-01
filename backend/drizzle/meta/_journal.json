@@ -36,6 +36,13 @@
       "when": 1798820409086,
       "tag": "0004_order_idempotency_key",
       "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "5",
+      "when": 1798821235456,
+      "tag": "0005_drop_users",
+      "breakpoints": true
     }
   ]
 }

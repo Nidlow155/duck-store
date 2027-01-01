@@ -5,11 +5,11 @@ import { z } from 'zod';
 import { mockupDucks } from '../src/db/seed-data.js';
 import { ducks } from '../src/db/schema.js';
 import { openApiDocument, orderExamples } from '../src/docs/openapi.js';
-import { createTestApp, tokenFor } from './app.js';
+import { createApp } from '../src/app.js';
 import { clear, createTestDatabase } from './database.js';
 
 const { db, close } = createTestDatabase();
-const api = request.agent(createTestApp(db)).auth(await tokenFor('admin'), { type: 'bearer' });
+const api = request(createApp(db));
 
 beforeAll(async () => {
   await clear(db);

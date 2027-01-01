@@ -13,7 +13,7 @@ import {
   uniqueIndex,
   varchar,
 } from 'drizzle-orm/mysql-core';
-import { COLORS, PACKAGE_TYPES, ROLES, SHIPPING_MODES, SIZES, type Protection } from '../shared/enums.js';
+import { COLORS, PACKAGE_TYPES, SHIPPING_MODES, SIZES, type Protection } from '../shared/enums.js';
 import type { Adjustment } from '../modules/store/pricing/pricing-rule.js';
 
 export const ducks = mysqlTable(
@@ -68,14 +68,6 @@ export const countryRates = mysqlTable('country_rates', {
   rate: decimal({ precision: 5, scale: 4, mode: 'number' }).notNull(),
 });
 
-export const users = mysqlTable('users', {
-  id: int().autoincrement().primaryKey(),
-  username: varchar({ length: 50 }).notNull().unique(),
-  passwordHash: varchar('password_hash', { length: 255 }).notNull(),
-  role: mysqlEnum(ROLES).notNull(),
-});
-
-export type User = typeof users.$inferSelect;
 export type Duck = Omit<typeof ducks.$inferSelect, 'activeKey'>;
 /** An order as the API returns it. */
 export type Order = Omit<typeof orders.$inferSelect, 'idempotencyKey' | 'createdAt'>;
