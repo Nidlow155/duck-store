@@ -1,0 +1,43 @@
+name: CI
+
+on: push
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    name: Lint, build and test
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npm run lint
+      - run: npm run build
+      # The API tests use a real MySQL database, the same one as in development.
+      - run: npm run db:up
+      - run: npm test
+
+  docker:
+    name: Run the app with Docker
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      # Waits for the health check, which needs the database, migrations and API to work.
+      - run: docker compose up --build --wait
+      - name: Place an order
+        run: |
+          curl --fail-with-body http://localhost:8080/api/orders \
+            -H 'Content-Type: application/json' \
+            -d '{"color":"Red","size":"Large","quantity":200,"country":"USA","shippingMode":"Land"}' \
+            | tee /dev/stderr | grep -q '"total":5964.8'
+      - name: Load the web page
+        run: curl --fail --silent http://localhost:8080/ | grep -q 'Duck Store Platform'
+      - if: failure()
+        run: docker compose logs

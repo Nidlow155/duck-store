@@ -1,5 +1,7 @@
 # Duck Store
 
+[![CI](https://github.com/Nidlow155/duck-api/actions/workflows/ci.yml/badge.svg)](https://github.com/Nidlow155/duck-api/actions/workflows/ci.yml)
+
 An online shop for rubber ducks, in two modules:
 
 - **Warehouse**: list, add, edit and delete ducks (API and web page).
@@ -196,6 +198,11 @@ A component test runs [axe](https://github.com/dequelabs/axe-core) on the list a
 ### Testing
 
 - **API tests use a real MySQL database.** The riskiest behavior is the unique index, the locks and the transactions, which a mock would not exercise. The cost is that the tests need Docker.
+
+### Running and checking
+
+- **One command runs everything.** `docker compose up` builds one image in which Express also serves the web page, so there is no second server or cross-origin setup. It is a demo setup: a real deployment would set `NODE_ENV=production` and `JWT_SECRET`, use HTTPS, and not seed demo accounts.
+- **Every push is checked on GitHub.** One job runs the linter, build and tests. Another starts the Docker version from nothing and places an order, so the quick start above is tested too.
 
 ### Left out on purpose
 
