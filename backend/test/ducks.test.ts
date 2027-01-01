@@ -55,13 +55,30 @@ describe('POST /api/ducks', () => {
     ['unknown color', { color: 'Blue' }, 'color'],
     ['unknown size', { size: 'Huge' }, 'size'],
     ['zero price', { price: 0 }, 'price'],
+    ['negative price', { price: -5 }, 'price'],
+    ['price over the maximum', { price: 100_000 }, 'price'],
     ['fractions of a cent', { price: 1.999 }, 'price'],
     ['zero quantity', { quantity: 0 }, 'quantity'],
+    ['negative quantity', { quantity: -5 }, 'quantity'],
+    ['quantity over the maximum', { quantity: 1_000_001 }, 'quantity'],
     ['fractional quantity', { quantity: 1.5 }, 'quantity'],
   ])('rejects %s', async (_name, overrides, field) => {
     const res = await api.post('/api/ducks').send({ ...redLarge, ...overrides });
     expect(res.status).toBe(400);
     expect(res.body.error).toMatchObject({ code: 'VALIDATION_ERROR', details: [{ field }] });
+  });
+
+  it('refuses to add more than the maximum to an existing duck', async () => {
+    await add({ quantity: 999_999 });
+    const res = await api.post('/api/ducks').send({ ...redLarge, quantity: 2 });
+    expect(res.status).toBe(409);
+    expect(res.body.error.code).toBe('QUANTITY_TOO_LARGE');
+    expect((await api.get('/api/ducks')).body).toMatchObject([{ quantity: 999_999 }]);
+  });
+
+  it('refuses oversized requests', async () => {
+    const res = await api.post('/api/ducks').send({ ...redLarge, color: 'x'.repeat(20_000) });
+    expect(res.status).toBe(413);
   });
 
   it('reports malformed JSON as a client error', async () => {

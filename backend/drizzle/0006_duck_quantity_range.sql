@@ -1,0 +1,1 @@
+ALTER TABLE `ducks` ADD CONSTRAINT `ducks_quantity_range` CHECK (`ducks`.`quantity` between 0 and 1000000);

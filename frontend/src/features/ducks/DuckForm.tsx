@@ -1,9 +1,34 @@
 import { Alert, Form, Input, InputNumber, Modal, Select } from 'antd';
-import { COLORS, SIZES, type Duck, type DuckChanges, type NewDuck } from '../../api/ducks';
+import {
+  COLORS,
+  MAX_PRICE,
+  MAX_QUANTITY,
+  SIZES,
+  type Duck,
+  type DuckChanges,
+  type NewDuck,
+} from '../../api/ducks';
 import { useCreateDuck, useUpdateDuck } from './useDucks';
 
 const FORM_ID = 'duck-form';
 const toOptions = (values: readonly string[]) => values.map((value) => ({ value, label: value }));
+const format = (value: number) => value.toLocaleString('en-US');
+
+/**
+ * Ant Design's min, max and precision settings silently change what was typed, so the form
+ * uses validation rules instead. The length limit is longer than any valid value, because
+ * cutting a number short could turn it into a different valid one.
+ */
+const numberInputProps = {
+  maxLength: 12,
+  controls: false,
+  keyboard: false,
+  style: { width: '100%' },
+};
+
+async function checkWholeCents(_rule: unknown, price: number) {
+  if (Number(price.toFixed(2)) !== price) throw new Error('Use at most 2 decimal places');
+}
 
 interface Props {
   open: boolean;
@@ -17,14 +42,19 @@ export function DuckForm({ open, duck, onClose, onSaved }: Props) {
   const createDuck = useCreateDuck();
   const updateDuck = useUpdateDuck();
   const isEditing = duck !== undefined;
+  const minQuantity = isEditing ? 0 : 1;
   const error = createDuck.error ?? updateDuck.error;
 
   function handleFinish(values: NewDuck) {
     if (!duck) {
       createDuck.mutate(values, {
-        onSuccess: ({ id, quantity }) => {
+        onSuccess: ({ result: { id, quantity }, created }) => {
           onClose();
-          onSaved(`Duck ${id} saved. Its quantity is now ${quantity.toLocaleString('en-US')}`);
+          onSaved(
+            created
+              ? `Duck ${id} added`
+              : `Added ${format(values.quantity)} to existing duck ${id}. Its quantity is now ${format(quantity)}`,
+          );
         },
       });
       return;
@@ -81,22 +111,40 @@ export function DuckForm({ open, duck, onClose, onSaved }: Props) {
             <Select placeholder="Select a size" options={toOptions(SIZES)} />
           )}
         </Form.Item>
-        <Form.Item name="price" label="Price (USD)" rules={[{ required: true, message: 'Enter a price' }]}>
-          <InputNumber
-            autoFocus={isEditing}
-            min={0.01}
-            max={999_999.99}
-            precision={2}
-            style={{ width: '100%' }}
-          />
+        <Form.Item
+          name="price"
+          label="Price (USD)"
+          validateTrigger="onBlur"
+          validateFirst
+          rules={[
+            { required: true, message: 'Enter a price' },
+            {
+              type: 'number',
+              min: 0.01,
+              max: MAX_PRICE,
+              message: `Enter a price from 0.01 to ${format(MAX_PRICE)}`,
+            },
+            { validator: checkWholeCents },
+          ]}
+        >
+          <InputNumber {...numberInputProps} inputMode="decimal" autoFocus={isEditing} />
         </Form.Item>
-        <Form.Item name="quantity" label="Quantity" rules={[{ required: true, message: 'Enter a quantity' }]}>
-          <InputNumber
-            min={isEditing ? 0 : 1}
-            max={2_147_483_647}
-            precision={0}
-            style={{ width: '100%' }}
-          />
+        <Form.Item
+          name="quantity"
+          label="Quantity"
+          validateTrigger="onBlur"
+          validateFirst
+          rules={[
+            { required: true, message: 'Enter a quantity' },
+            {
+              type: 'integer',
+              min: minQuantity,
+              max: MAX_QUANTITY,
+              message: `Enter a whole number from ${minQuantity} to ${format(MAX_QUANTITY)}`,
+            },
+          ]}
+        >
+          <InputNumber {...numberInputProps} inputMode="numeric" />
         </Form.Item>
         {error && <Alert type="error" showIcon role="alert" title={error.message} />}
       </Form>

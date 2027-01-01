@@ -1,5 +1,6 @@
 import type { Duck } from '../../db/schema.js';
 import { conflict, hasMysqlCode, notFound } from '../../shared/errors.js';
+import { MAX_QUANTITY } from '../../shared/limits.js';
 import type { DuckRepository } from './duck.repository.js';
 import type { CreateDuck, UpdateDuck } from './duck.schemas.js';
 
@@ -21,8 +22,8 @@ export class DuckService {
       const { id, created } = await this.ducks.addStock(input);
       return { duck: await this.get(id), created };
     } catch (error) {
-      if (hasMysqlCode(error, 'ER_WARN_DATA_OUT_OF_RANGE')) {
-        throw conflict('QUANTITY_TOO_LARGE', 'The combined quantity is too large');
+      if (hasMysqlCode(error, 'ER_CHECK_CONSTRAINT_VIOLATED')) {
+        throw conflict('QUANTITY_TOO_LARGE', `A duck can have a quantity of at most ${MAX_QUANTITY.toLocaleString('en-US')}`);
       }
       throw error;
     }

@@ -1,6 +1,7 @@
 import { sql } from 'drizzle-orm';
 import {
   boolean,
+  check,
   char,
   decimal,
   index,
@@ -14,6 +15,7 @@ import {
   varchar,
 } from 'drizzle-orm/mysql-core';
 import { COLORS, PACKAGE_TYPES, SHIPPING_MODES, SIZES, type Protection } from '../shared/enums.js';
+import { MAX_QUANTITY } from '../shared/limits.js';
 import type { Adjustment } from '../modules/store/pricing/pricing-rule.js';
 
 export const ducks = mysqlTable(
@@ -32,6 +34,8 @@ export const ducks = mysqlTable(
   },
   (table) => [
     uniqueIndex('ducks_active_unique').on(table.color, table.size, table.price, table.activeKey),
+    // Validation limits each request. This also limits what repeated adds can build up to.
+    check('ducks_quantity_range', sql`${table.quantity} between 0 and ${sql.raw(String(MAX_QUANTITY))}`),
   ],
 );
 

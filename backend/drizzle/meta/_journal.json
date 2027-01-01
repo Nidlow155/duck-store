@@ -43,6 +43,13 @@
       "when": 1798821235456,
       "tag": "0005_drop_users",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "5",
+      "when": 1798821675547,
+      "tag": "0006_duck_quantity_range",
+      "breakpoints": true
     }
   ]
 }

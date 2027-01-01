@@ -85,7 +85,7 @@ export function WarehousePage() {
       <DuckForm
         {...form}
         onClose={() => setForm({ ...form, open: false })}
-        onSaved={(text) => message.success(text)}
+        onSaved={(text) => message.success(text, 5)}
       />
     </>
   );

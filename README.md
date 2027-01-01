@@ -134,6 +134,8 @@ Each backend module has three layers: **routes** handle HTTP, **services** hold 
 - **Orders lock the duck they sell.** Checking stock, reducing it and saving the order happen in one transaction that holds a lock on the duck. Simultaneous orders cannot oversell, and a failure changes nothing.
 - **Retried orders are not placed twice.** A double click or a dropped connection can send the same order again. With an `Idempotency-Key` header, a unique index guarantees one order per key, even for simultaneous requests. The header is optional, so orders work exactly as specified without it.
 - **Orders keep a copy of their details.** The price, packaging and breakdown are saved with the order, so later changes to a duck or a rate do not rewrite history.
+- **Limits are checked in three places.** The form checks input for quick feedback, and the API checks it again because requests can skip the form. The database also limits quantity, because repeated adds could each be valid and still build up past the maximum. The API rejects requests over 10 KB and limits the length of free text.
+- **The form never corrects numbers silently.** Ant Design's number field can turn -5 into the minimum price without saying so. We turned that off and show an error, because a wrong price that looks valid is worse than a message.
 - **The edit form sends only changed fields.** Otherwise, saving a new price would also send back an old quantity and undo any sales made in the meantime.
 
 ### Pricing and packaging
@@ -200,5 +202,6 @@ Where the specification left room for interpretation:
 - **Deleted ducks** are never restored. Adding a matching duck creates a new record.
 - **Editing a price** to match another duck of the same color and size is rejected, rather than merging the two.
 - **Price** is stored as `DECIMAL`, not `Double`, because matching ducks by price needs exact values.
+- **Limits:** prices go from $0.01 to $99,999.99. A duck or an order can have a quantity of up to 1,000,000. An edit can set a duck's quantity to 0.
 - **Countries** can be a name or a two-letter code, in any letter case. Any country without its own rate, including a misspelled one, pays the 15% default.
 - **Duck endpoints** are listed under both modules in the specification, and are implemented once.

@@ -15,7 +15,7 @@ interface AppOptions {
 
 export function createApp(db: Database, { webDir }: AppOptions = {}) {
   const app = express();
-  app.use(express.json());
+  app.use(express.json({ limit: '10kb' }));
 
   app.use('/api/ducks', duckRoutes(new DuckService(new DuckRepository(db))));
   app.use('/api/orders', orderRoutes(new OrderService(db)));

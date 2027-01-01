@@ -14,7 +14,7 @@ const ducks: Duck[] = [
 
 beforeEach(() => {
   vi.spyOn(duckApi, 'list').mockResolvedValue(ducks);
-  vi.spyOn(duckApi, 'create').mockResolvedValue(ducks[0]!);
+  vi.spyOn(duckApi, 'create').mockResolvedValue({ result: ducks[0]!, created: true });
   vi.spyOn(duckApi, 'update').mockResolvedValue(ducks[1]!);
   vi.spyOn(duckApi, 'remove').mockResolvedValue();
 });
@@ -63,6 +63,55 @@ it('adds a duck', async () => {
     price: 9.5,
     quantity: 30,
   });
+});
+
+it('says when adding increased the quantity of an existing duck', async () => {
+  vi.mocked(duckApi.create).mockResolvedValue({ result: ducks[1]!, created: false });
+  const user = await renderPage();
+  await user.click(screen.getByRole('button', { name: 'Add Duck' }));
+
+  const form = within(screen.getByRole('dialog', { name: 'Add Duck' }));
+  await user.click(form.getByLabelText('Color'));
+  await user.click(await screen.findByTitle('Red'));
+  await user.click(form.getByLabelText('Size'));
+  await user.click(await screen.findByTitle('Large'));
+  await user.type(form.getByLabelText('Price (USD)'), '20');
+  await user.type(form.getByLabelText('Quantity'), '50');
+  await user.click(form.getByRole('button', { name: 'Add Duck' }));
+
+  expect(
+    await screen.findByText('Added 50 to existing duck 1. Its quantity is now 1,800'),
+  ).toBeInTheDocument();
+});
+
+it.each([
+  ['Price (USD)', '-5', 'Enter a price from 0.01 to 99,999.99'],
+  ['Price (USD)', '0', 'Enter a price from 0.01 to 99,999.99'],
+  ['Price (USD)', '100000', 'Enter a price from 0.01 to 99,999.99'],
+  ['Price (USD)', '1.999', 'Use at most 2 decimal places'],
+  ['Quantity', '-5', 'Enter a whole number from 0 to 1,000,000'],
+  ['Quantity', '1.5', 'Enter a whole number from 0 to 1,000,000'],
+  ['Quantity', '1000001', 'Enter a whole number from 0 to 1,000,000'],
+])('rejects a %s of %s without changing it', async (label, value, message) => {
+  const user = await renderPage();
+  await user.click(screen.getByRole('button', { name: 'Edit duck 1' }));
+  const input = screen.getByLabelText(label);
+  await user.clear(input);
+  await user.type(input, value);
+  await user.click(screen.getByRole('button', { name: 'Save Changes' }));
+
+  expect(await screen.findByText(message)).toBeInTheDocument();
+  expect(input).toHaveValue(value);
+  expect(duckApi.update).not.toHaveBeenCalled();
+});
+
+it('limits how much can be typed', async () => {
+  const user = await renderPage();
+  await user.click(screen.getByRole('button', { name: 'Add Duck' }));
+  for (const label of ['Price (USD)', 'Quantity']) {
+    await user.type(screen.getByLabelText(label), '9'.repeat(40));
+    expect(screen.getByLabelText(label)).toHaveValue('9'.repeat(12));
+  }
 });
 
 it('edits only price and quantity, and sends only what changed', async () => {

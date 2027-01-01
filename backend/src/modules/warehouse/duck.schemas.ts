@@ -1,14 +1,14 @@
 import { z } from 'zod';
 import { COLORS, SIZES } from '../../shared/enums.js';
-import { MAX_INT } from '../../shared/validation.js';
+import { MAX_PRICE, MAX_QUANTITY } from '../../shared/limits.js';
 
 const price = z
   .number()
   .positive()
-  .max(999_999.99)
+  .max(MAX_PRICE)
   .refine((value) => Number(value.toFixed(2)) === value, 'Price can have at most 2 decimals');
 
-const quantity = z.number().int().max(MAX_INT);
+const quantity = z.number().int().max(MAX_QUANTITY);
 
 export const createDuckSchema = z.strictObject({
   color: z.enum(COLORS),
