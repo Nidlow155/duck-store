@@ -6,5 +6,5 @@ const { db } = createDatabase(config.databaseUrl);
 
 createApp(db, config).listen(config.port, (error) => {
   if (error) throw error;
-  console.log(`API listening on http://localhost:${config.port}`);
+  console.log(`API listening on port ${config.port}`);
 });

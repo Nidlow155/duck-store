@@ -11,6 +11,8 @@ interface Props {
   onLoggedIn?: (user: User) => void;
 }
 
+const showDemoAccounts = import.meta.env.DEV || Boolean(import.meta.env.VITE_SHOW_DEMO_ACCOUNTS);
+
 export function LoginForm({ open, onClose, onLoggedIn }: Props) {
   const logIn = useLogIn();
   const [loggedInUser, setLoggedInUser] = useState<User | null>(null);
@@ -49,7 +51,7 @@ export function LoginForm({ open, onClose, onLoggedIn }: Props) {
         requiredMark={false}
         onFinish={handleFinish}
       >
-        {import.meta.env.DEV && (
+        {showDemoAccounts && (
           <Alert
             type="info"
             style={{ marginBottom: 16 }}

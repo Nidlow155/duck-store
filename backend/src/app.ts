@@ -16,9 +16,11 @@ import { errorHandler, routeNotFound } from './shared/error-handler.js';
 interface AppOptions {
   jwtSecret: string;
   secureCookies: boolean;
+  /** Folder of the built frontend. Leave out to serve only the API. */
+  webDir?: string;
 }
 
-export function createApp(db: Database, { jwtSecret, secureCookies }: AppOptions) {
+export function createApp(db: Database, { jwtSecret, secureCookies, webDir }: AppOptions) {
   const tokens = new TokenService(jwtSecret);
   const authService = new AuthService(new UserRepository(db), tokens);
 
@@ -31,6 +33,13 @@ export function createApp(db: Database, { jwtSecret, secureCookies }: AppOptions
   app.use('/api/orders', orderRoutes(new OrderService(db)));
 
   app.use('/api/docs', docsRoutes());
+
+  if (webDir) {
+    app.use('/api', routeNotFound);
+    app.use(express.static(webDir));
+    // The browser handles page addresses such as /store.
+    app.get('/{*path}', (_req, res) => res.sendFile('index.html', { root: webDir }));
+  }
 
   app.use(routeNotFound);
   app.use(errorHandler);

@@ -9,6 +9,18 @@ Built with TypeScript, React, Ant Design, Express, MySQL and Drizzle.
 
 ## Getting started
 
+### Just try it
+
+You only need Docker:
+
+```sh
+docker compose up --build
+```
+
+When the log says the API is listening, open http://localhost:8080. The API documentation is at http://localhost:8080/api/docs.
+
+### Develop
+
 You need Node 22.12 or later and Docker.
 
 ```sh
@@ -19,7 +31,9 @@ npm run db:seed      # add the ducks from the mockup and two demo accounts
 npm run dev          # start the API and the web app
 ```
 
-Open http://localhost:5173. The API runs on http://localhost:3000.
+Open http://localhost:5173. The API runs on http://localhost:3000. Both ways of running the app share one database.
+
+### Accounts
 
 Anyone can view ducks and place orders. Changing ducks needs a login:
 
@@ -27,6 +41,8 @@ Anyone can view ducks and place orders. Changing ducks needs a login:
 |---|---|---|
 | `admin` | `admin-demo` | Add, edit and delete ducks |
 | `staff` | `staff-demo` | Add and edit ducks |
+
+### Commands and settings
 
 | Command | Purpose |
 |---|---|
@@ -36,11 +52,11 @@ Anyone can view ducks and place orders. Changing ducks needs a login:
 | `npm run db:down` | Stop MySQL and keep its data |
 | `npm run db:reset` | Delete all local data and start again with the seed data |
 
-MySQL uses port 3307 to avoid clashing with a local install. The defaults can be changed with the `PORT`, `MYSQL_PORT`, `DATABASE_URL` and `TEST_DATABASE_URL` environment variables. If you change `MYSQL_PORT`, set both database URLs to match. Set `JWT_SECRET` to keep people logged in when the API restarts. It is required when `NODE_ENV` is `production`.
+MySQL uses port 3307 to avoid clashing with a local install. The defaults can be changed with the `PORT`, `APP_PORT`, `MYSQL_PORT`, `DATABASE_URL` and `TEST_DATABASE_URL` environment variables. If you change `MYSQL_PORT`, set both database URLs to match. Set `JWT_SECRET` to keep people logged in when the API restarts. It is required when `NODE_ENV` is `production`.
 
 ## API
 
-**Try it in the browser at http://localhost:3000/api/docs.** The page lists every endpoint and has ready-made orders to send.
+**Try it in the browser at http://localhost:3000/api/docs.** (With Docker alone, use port 8080.) The page lists every endpoint and has ready-made orders to send.
 
 | Endpoint | Who | Behavior |
 |---|---|---|
